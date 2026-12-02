@@ -129,6 +129,14 @@ describe('API client – lỗi và body', () => {
     expect(auth.get().user.mustChangePassword).toBe(true);
   });
 
+  it('413 không phải JSON (từ proxy Vercel) map sang PAYLOAD_TOO_LARGE với thông điệp tiếng Việt', async () => {
+    auth.setSession({ accessToken: 'new', user: USER });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Request Entity Too Large', { status: 413 })));
+    await expect(api('/topics/t1/documents', { method: 'POST', body: new FormData() })).rejects.toMatchObject({
+      status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'File vượt quá dung lượng cho phép',
+    });
+  });
+
   it('FormData: không tự đặt Content-Type; object: application/json', async () => {
     auth.setSession({ accessToken: 'new', user: USER });
     const fetch = vi.fn(async () => json(200, {}));

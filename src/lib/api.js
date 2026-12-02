@@ -71,7 +71,7 @@ const toApiError = async (res) => {
   const e = body?.error ?? {};
   return new ApiError({
     status: res.status,
-    code: e.code ?? (res.status === 503 ? 'SERVICE_BUSY' : res.status >= 500 ? 'INTERNAL' : 'UNKNOWN'),
+    code: e.code ?? (res.status === 413 ? 'PAYLOAD_TOO_LARGE' : res.status === 503 ? 'SERVICE_BUSY' : res.status >= 500 ? 'INTERNAL' : 'UNKNOWN'),
     message: e.message,
     details: e.details,
     retryAfter: parseRetryAfter(res.headers.get('Retry-After')),

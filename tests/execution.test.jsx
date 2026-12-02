@@ -201,6 +201,30 @@ describe('Tab Tài liệu – FR11, FR24, FR12', () => {
     expect([fd.get('stage'), fd.get('milestoneId'), fd.get('file').name]).toEqual(['MIDTERM', 'm1', 'bao-cao.pdf']);
   });
 
+  it('SV nộp file qua directUpload (Supabase Storage): hiện tên file trong dropzone, gọi upload-url → PUT thẳng → confirm', async () => {
+    map['GET /topics/t1/documents'] = { items: [], directUpload: true };
+    map['POST /topics/t1/documents/upload-url'] = { direct: true, uploadUrl: 'https://demo.supabase.co/storage/v1/object/upload/sign/b/p.pdf?token=t', uploadToken: 'signed-tok' };
+    map['POST /topics/t1/documents/confirm'] = { document: doc() };
+    const fetchMock = vi.fn(async () => new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      open('/de-tai/t1/tai-lieu', 'STUDENT', topic({ status: 'DRAFT', permissions: { uploadProposal: true } }));
+      const form = await screen.findByRole('form', { name: 'Nộp tài liệu' });
+      expect(await within(form).findByText('Nhấn để chọn file hoặc kéo thả vào đây')).toBeTruthy();
+      const pdf = new File(['%PDF-1.4'], 'luan-van.pdf', { type: 'application/pdf' });
+      fireEvent.change(within(form).getByLabelText('File'), { target: { files: [pdf] } });
+      expect(await within(form).findByText('luan-van.pdf')).toBeTruthy();
+      fireEvent.click(within(form).getByRole('button', { name: 'Nộp' }));
+      await waitFor(() => expect(sent('POST', '/topics/t1/documents/confirm')).toHaveLength(1));
+      expect(sent('POST', '/topics/t1/documents/upload-url')[0][1].body).toEqual({ stage: 'PROPOSAL', fileName: 'luan-van.pdf', sizeBytes: pdf.size });
+      expect(fetchMock).toHaveBeenCalledWith('https://demo.supabase.co/storage/v1/object/upload/sign/b/p.pdf?token=t', expect.objectContaining({ method: 'PUT', body: pdf }));
+      expect(sent('POST', '/topics/t1/documents/confirm')[0][1].body).toEqual({ uploadToken: 'signed-tok' });
+      expect(sent('POST', '/topics/t1/documents')).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('nộp link: http bị từ chối; https gửi JSON; 413 từ server gắn vào ô file', async () => {
     map['POST /topics/t1/documents/links'] = { document: doc({ kind: 'LINK' }) };
     map['POST /topics/t1/documents'] = apiErr(413, 'PAYLOAD_TOO_LARGE', 'File vượt quá dung lượng cho phép');
