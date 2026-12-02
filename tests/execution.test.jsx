@@ -225,6 +225,39 @@ describe('Tab Tài liệu – FR11, FR24, FR12', () => {
     }
   });
 
+  it('biên 50 MB ở FE: file đúng 50 MB được gửi lên directUpload; file > 50 MB bị chặn tại ô trước khi gọi API', async () => {
+    const FIFTY_MB = 50 * 1024 * 1024;
+    map['GET /topics/t1/documents'] = { items: [], directUpload: true };
+    map['POST /topics/t1/documents/upload-url'] = { direct: true, uploadUrl: 'https://demo.supabase.co/storage/v1/object/upload/sign/b/50mb.pdf?token=t50', uploadToken: 'tok-50' };
+    map['POST /topics/t1/documents/confirm'] = { document: doc({ fileName: '50mb.pdf', sizeBytes: FIFTY_MB }) };
+    const fetchMock = vi.fn(async () => new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      open('/de-tai/t1/tai-lieu', 'STUDENT', topic({ status: 'DRAFT', permissions: { uploadProposal: true }, round: { id: 'r1', name: 'Đợt 1', academicYear: '2026-2027' } }));
+      const form = await screen.findByRole('form', { name: 'Nộp tài liệu' });
+      expect((await within(form).findAllByText(/tối đa 50 MB/i)).length).toBeGreaterThanOrEqual(1);
+
+      const tooBig = new File(['%PDF-1.4'], '51mb.pdf', { type: 'application/pdf' });
+      Object.defineProperty(tooBig, 'size', { value: FIFTY_MB + 1 });
+      fireEvent.change(within(form).getByLabelText('File'), { target: { files: [tooBig] } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Nộp' }));
+      expect(await within(form).findByText('File vượt quá 50 MB')).toBeTruthy();
+      expect(sent('POST', '/topics/t1/documents/upload-url')).toHaveLength(0);
+
+      const exact50 = new File(['%PDF-1.4'], '50mb.pdf', { type: 'application/pdf' });
+      Object.defineProperty(exact50, 'size', { value: FIFTY_MB });
+      fireEvent.change(within(form).getByLabelText('File'), { target: { files: [exact50] } });
+      expect(await within(form).findByText('50.0 MB')).toBeTruthy();
+      fireEvent.click(within(form).getByRole('button', { name: 'Nộp' }));
+      await waitFor(() => expect(sent('POST', '/topics/t1/documents/confirm')).toHaveLength(1));
+      expect(sent('POST', '/topics/t1/documents/upload-url')[0][1].body).toEqual({
+        stage: 'PROPOSAL', fileName: '50mb.pdf', sizeBytes: FIFTY_MB,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('nộp link: http bị từ chối; https gửi JSON; 413 từ server gắn vào ô file', async () => {
     map['POST /topics/t1/documents/links'] = { document: doc({ kind: 'LINK' }) };
     map['POST /topics/t1/documents'] = apiErr(413, 'PAYLOAD_TOO_LARGE', 'File vượt quá dung lượng cho phép');
