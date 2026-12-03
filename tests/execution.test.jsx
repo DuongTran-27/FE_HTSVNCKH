@@ -67,6 +67,7 @@ beforeEach(() => {
     'GET /topics/t1/milestones': { items: [ms()] },
     'GET /topics/t1/progress': { items: [prog()], page: 1, pageSize: 20, total: 1 },
     'GET /topics/t1/documents': { items: [doc()] },
+    'GET /topics/t1/document-drafts': { items: [] },
     'GET /topics/t1/feedbacks': { items: [], page: 1, pageSize: 100, total: 0 },
     'GET /topics/t1/results': { current: null, items: [] },
   };
@@ -253,6 +254,59 @@ describe('Tab Tài liệu – FR11, FR24, FR12', () => {
       expect(sent('POST', '/topics/t1/documents/upload-url')[0][1].body).toEqual({
         stage: 'PROPOSAL', fileName: '50mb.pdf', sizeBytes: FIFTY_MB,
       });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('bản nháp tài liệu: lưu nháp qua directUpload, hiển thị danh sách nháp, tải xem thử, sửa tên, xóa nháp và nộp chính thức', async () => {
+    const draftItem = {
+      id: 'dr1', topicId: 't1', milestoneId: null, stage: 'PROPOSAL', kind: 'FILE',
+      fileName: 'ban-nhap.pdf', mimeType: 'application/pdf', sizeBytes: 1024, externalUrl: null,
+      createdBy: { id: 'sv1', fullName: 'An' }, createdAt: '2027-02-01T00:00:00.000Z', updatedAt: '2027-02-01T00:00:00.000Z',
+    };
+    map['GET /topics/t1/documents'] = { items: [], directUpload: true };
+    map['GET /topics/t1/document-drafts'] = { items: [draftItem] };
+    map['POST /topics/t1/documents/upload-url'] = { direct: true, uploadUrl: 'https://demo.supabase.co/storage/v1/object/upload/sign/b/d.pdf?token=td', uploadToken: 'tok-draft' };
+    map['POST /topics/t1/document-drafts/confirm'] = { draft: draftItem };
+    map['POST /document-drafts/dr1/download-url'] = { url: 'https://demo.supabase.co/storage/v1/object/sign/b/d.pdf?token=dl', expiresAt: '2027-02-01T00:05:00.000Z' };
+    map['PATCH /document-drafts/dr1'] = { draft: { ...draftItem, fileName: 'ban-nhap-v2.pdf' } };
+    map['POST /document-drafts/dr1/submit'] = { document: doc({ stage: 'PROPOSAL', milestoneId: null }) };
+    map['DELETE /document-drafts/dr1'] = null;
+    const fetchMock = vi.fn(async () => new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign });
+    try {
+      open('/de-tai/t1/tai-lieu', 'STUDENT', topic({ status: 'DRAFT', permissions: { uploadProposal: true } }));
+      const draftBox = await screen.findByRole('region', { name: 'Bản nháp tài liệu' });
+      expect(within(draftBox).getByText('ban-nhap.pdf · 1 KB')).toBeTruthy();
+
+      // Lưu nháp mới từ form
+      const form = screen.getByRole('form', { name: 'Nộp tài liệu' });
+      const pdf = new File(['%PDF-1.4'], 'de-cuong-nhap.pdf', { type: 'application/pdf' });
+      fireEvent.change(within(form).getByLabelText('File'), { target: { files: [pdf] } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Lưu bản nháp' }));
+      await waitFor(() => expect(sent('POST', '/topics/t1/document-drafts/confirm')).toHaveLength(1));
+
+      // Tải xem thử nháp
+      fireEvent.click(within(draftBox).getByRole('button', { name: 'Tải xem thử' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('https://demo.supabase.co/storage/v1/object/sign/b/d.pdf?token=dl'));
+
+      // Sửa tên hiển thị bản nháp
+      fireEvent.click(within(draftBox).getByRole('button', { name: 'Sửa' }));
+      const editForm = within(draftBox).getByRole('form', { name: 'Sửa bản nháp' });
+      type('Tên hiển thị', 'ban-nhap-v2.pdf', within(editForm));
+      fireEvent.click(within(editForm).getByRole('button', { name: 'Lưu thay đổi' }));
+      await waitFor(() => expect(sent('PATCH', '/document-drafts/dr1')[0][1].body).toEqual({ stage: 'PROPOSAL', milestoneId: null, title: 'ban-nhap-v2.pdf' }));
+
+      // Nộp chính thức
+      fireEvent.click(within(draftBox).getByRole('button', { name: 'Nộp chính thức' }));
+      await waitFor(() => expect(sent('POST', '/document-drafts/dr1/submit')).toHaveLength(1));
+
+      // Xóa nháp
+      fireEvent.click(within(draftBox).getByRole('button', { name: 'Xóa nháp' }));
+      await waitFor(() => expect(sent('DELETE', '/document-drafts/dr1')).toHaveLength(1));
     } finally {
       vi.unstubAllGlobals();
     }

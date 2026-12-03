@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Upload, X } from 'lucide-react';
-import { DEFAULT_ROUND_CONFIG, DOCUMENT_STAGE_LABEL, MILESTONE_EVAL_LABEL, documentLinkSchema, documentUploadFieldsSchema } from '@nckh/shared';
+import { DEFAULT_ROUND_CONFIG, DOCUMENT_STAGE_LABEL, MILESTONE_EVAL_LABEL, documentDraftUpdateSchema, documentLinkSchema, documentUploadFieldsSchema } from '@nckh/shared';
 import { ApiError, api } from '../../lib/api.js';
 import { execSubmit, fileError, fmtSize, useMilestones } from '../../lib/execution.js';
 import { fmtDateTime, qs } from '../../lib/format.js';
@@ -22,10 +22,17 @@ export function DocumentsPage() {
 
 function Documents({ topic: t }) {
   const p = t.permissions ?? {};
+  const canUpload = Boolean(p.uploadProposal || p.uploadMilestone);
   const docs = useQuery({ queryKey: ['documents', t.id], queryFn: () => api(`/topics/${t.id}/documents`) });
+  const drafts = useQuery({
+    queryKey: ['document-drafts', t.id],
+    enabled: canUpload,
+    queryFn: async () => (await api(`/topics/${t.id}/document-drafts`)).items,
+  });
   const ms = useMilestones(t.id);
   const milestones = ms.data ?? [];
   const docItems = docs.data?.items ?? [];
+  const draftItems = drafts.data ?? [];
   const directUpload = Boolean(docs.data?.directUpload);
   // Chuỗi phiên bản: đề cương hoặc theo mốc (§5.1); API đã sắp theo mốc rồi version giảm dần
   const groups = new Map();
@@ -36,7 +43,18 @@ function Documents({ topic: t }) {
   const groupTitle = (key) => (key === 'PROPOSAL' ? DOCUMENT_STAGE_LABEL.PROPOSAL : `Mốc: ${milestones.find((m) => m.id === key)?.name ?? '…'}`);
   return (
     <div className="space-y-4">
-      {(p.uploadProposal || p.uploadMilestone) && <SubmitForm topic={t} milestones={milestones} directUpload={directUpload} />}
+      {canUpload && <SubmitForm topic={t} milestones={milestones} directUpload={directUpload} />}
+      {canUpload && draftItems.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/40 p-4" aria-label="Bản nháp tài liệu">
+          <div>
+            <h2 className="font-bold text-amber-950">Bản nháp của nhóm ({draftItems.length})</h2>
+            <p className="text-sm text-amber-900">Chỉ thành viên trong nhóm nhìn thấy. Giảng viên hướng dẫn chưa nhận được cho tới khi bạn bấm Nộp chính thức.</p>
+          </div>
+          <ul className="space-y-2">
+            {draftItems.map((d) => <DraftRow key={d.id} topic={t} d={d} milestones={milestones} />)}
+          </ul>
+        </section>
+      )}
       <QueryBox query={docs} empty="Chưa có tài liệu nào được nộp." isEmpty={(d) => (d?.items ?? []).length === 0}>
         {() => [...groups].map(([key, items]) => (
           <section key={key} className="space-y-2">
@@ -48,6 +66,128 @@ function Documents({ topic: t }) {
         ))}
       </QueryBox>
     </div>
+  );
+}
+
+function DraftRow({ topic: t, d, milestones }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(null);
+  const milestone = milestones.find((m) => m.id === d.milestoneId);
+  const safeLink = d.externalUrl?.startsWith('https://') ? d.externalUrl : null;
+  const stages = t.permissions?.uploadProposal ? ['PROPOSAL'] : ['MIDTERM', 'FINAL', 'OTHER'];
+
+  const runAction = async (kind, fn, okMsg) => {
+    setBusy(kind);
+    try {
+      await fn();
+      if (okMsg) toast(okMsg, { type: 'success' });
+    } catch (err) {
+      if (!err.sessionExpired) toast(err.message, { type: 'error' });
+    } finally {
+      setBusy(null);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['document-drafts', t.id] }),
+        qc.invalidateQueries({ queryKey: ['documents', t.id] }),
+        qc.invalidateQueries({ queryKey: ['milestones', t.id] }),
+      ]);
+    }
+  };
+
+  const downloadDraft = () => runAction('download', async () => {
+    const { url } = await api(`/document-drafts/${d.id}/download-url`, { method: 'POST', body: {} });
+    window.location.assign(url);
+  });
+
+  const submitDraft = () => runAction('submit', () => api(`/document-drafts/${d.id}/submit`, { method: 'POST', body: {} }), 'Đã nộp tài liệu chính thức');
+
+  const deleteDraft = () => runAction('delete', () => api(`/document-drafts/${d.id}`, { method: 'DELETE' }), 'Đã xóa bản nháp');
+
+  return (
+    <li className="space-y-2 rounded-xl border border-amber-200 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="amber">Bản nháp</Badge>
+        <Badge>{DOCUMENT_STAGE_LABEL[d.stage] ?? d.stage}</Badge>
+        {milestone && <span className="text-sm font-medium text-slate-700">Mốc: {milestone.name}</span>}
+        {d.kind === 'LINK' && <Badge>Đường dẫn</Badge>}
+      </div>
+      <p className="break-all font-medium">{d.fileName}{d.sizeBytes != null && ` · ${fmtSize(d.sizeBytes)}`}</p>
+      <p className="break-words text-sm text-slate-600">Lưu bởi {d.createdBy?.fullName} · {fmtDateTime(d.updatedAt)}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btnPrimary} disabled={!!busy} onClick={submitDraft}>{busy === 'submit' ? 'Đang nộp…' : 'Nộp chính thức'}</button>
+        {d.kind === 'FILE' && <button type="button" className={btnGhost} disabled={!!busy} onClick={downloadDraft}>{busy === 'download' ? 'Đang xử lý…' : 'Tải xem thử'}</button>}
+        {safeLink && <a href={safeLink} target="_blank" rel="noopener noreferrer" className={btnGhost}>Mở đường dẫn</a>}
+        <button type="button" className={btnGhost} disabled={!!busy} onClick={() => setEditing((v) => !v)}>{editing ? 'Đóng sửa' : 'Sửa'}</button>
+        <button type="button" className={`${btnGhost} text-red-700 hover:bg-red-50`} disabled={!!busy} onClick={deleteDraft}>{busy === 'delete' ? 'Đang xóa…' : 'Xóa nháp'}</button>
+      </div>
+      {editing && <DraftEditForm topicId={t.id} d={d} stages={stages} milestones={milestones} onDone={() => setEditing(false)} />}
+    </li>
+  );
+}
+
+function DraftEditForm({ topicId, d, stages, milestones, onDone }) {
+  const qc = useQueryClient();
+  const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
+    defaultValues: { stage: d.stage, milestoneId: d.milestoneId ?? '', title: d.fileName, url: d.externalUrl ?? '' },
+  });
+  const stage = watch('stage');
+  const save = async (v) => {
+    const payload = {
+      stage: v.stage,
+      milestoneId: v.stage === 'PROPOSAL' ? null : v.milestoneId || null,
+      title: v.title,
+      ...(d.kind === 'LINK' && { url: v.url }),
+    };
+    const parsed = documentDraftUpdateSchema.safeParse(payload);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        setError(typeof key === 'string' ? key : 'root', { type: 'client', message: issue.message });
+      }
+      return;
+    }
+    if (stage !== 'PROPOSAL' && !payload.milestoneId) {
+      setError('milestoneId', { type: 'client', message: 'Chọn mốc cho tài liệu' });
+      return;
+    }
+    const err = await execSubmit(qc, topicId, setError, ['stage', 'milestoneId', 'title', 'url'], async () => {
+      await api(`/document-drafts/${d.id}`, { method: 'PATCH', body: parsed.data });
+      toast('Đã cập nhật bản nháp', { type: 'success' });
+      onDone();
+    });
+    if (err && !err.sessionExpired && err.status === 404) onDone();
+  };
+  return (
+    <form noValidate onSubmit={handleSubmit(save)} className="mt-2 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3" aria-label="Sửa bản nháp">
+      <FormField label="Loại tài liệu" error={errors.stage?.message}>
+        <select {...register('stage')}><Options options={stages.map((s) => ({ value: s, label: DOCUMENT_STAGE_LABEL[s] }))} /></select>
+      </FormField>
+      {stage !== 'PROPOSAL' && (
+        <FormField label="Mốc" error={errors.milestoneId?.message}>
+          <select {...register('milestoneId')}>
+            <option value="">Chọn mốc</option>
+            {milestones.map((m) => (
+              <option key={m.id} value={m.id} disabled={m.evaluation === 'PASSED'}>
+                {m.name}{m.evaluation === 'PASSED' ? ` (${MILESTONE_EVAL_LABEL.PASSED})` : ` – hạn ${fmtDateTime(m.dueAt)}`}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      )}
+      <FormField label={d.kind === 'LINK' ? 'Tên tài liệu' : 'Tên hiển thị'} error={errors.title?.message}>
+        <input type="text" {...register('title')} />
+      </FormField>
+      {d.kind === 'LINK' && (
+        <FormField label="Đường dẫn (https)" error={errors.url?.message}>
+          <input type="url" inputMode="url" {...register('url')} />
+        </FormField>
+      )}
+      <FormError error={errors.root?.message} />
+      <div className="flex gap-2">
+        <button type="submit" disabled={isSubmitting} className={btnPrimary}>{isSubmitting ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
+        <button type="button" className={btnGhost} onClick={onDone}>Hủy</button>
+      </div>
+    </form>
   );
 }
 
@@ -150,19 +290,19 @@ function SubmitForm({ topic: t, milestones, directUpload }) {
     const dropped = e.dataTransfer?.files;
     if (dropped?.length) setPickedFiles(dropped);
   };
-  const uploadMultipart = async (v) => {
+  const uploadMultipart = async (v, asDraft) => {
     const fd = new FormData();
     fd.append('stage', v.stage);
     if (v.milestoneId) fd.append('milestoneId', v.milestoneId);
     fd.append('file', v.file);
-    await api(`/topics/${t.id}/documents`, { method: 'POST', body: fd });
+    await api(`/topics/${t.id}/${asDraft ? 'document-drafts' : 'documents'}`, { method: 'POST', body: fd });
   };
-  const uploadDirect = async (v) => {
+  const uploadDirect = async (v, asDraft) => {
     const init = await api(`/topics/${t.id}/documents/upload-url`, {
       method: 'POST',
       body: { stage: v.stage, ...(v.milestoneId && { milestoneId: v.milestoneId }), fileName: v.file.name, sizeBytes: v.file.size },
     });
-    if (!init?.direct) return uploadMultipart(v);
+    if (!init?.direct) return uploadMultipart(v, asDraft);
     let up;
     try {
       up = await fetch(init.uploadUrl, {
@@ -179,23 +319,25 @@ function SubmitForm({ topic: t, milestones, directUpload }) {
         code: up.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'STORAGE_UNAVAILABLE',
       });
     }
-    await api(`/topics/${t.id}/documents/confirm`, { method: 'POST', body: { uploadToken: init.uploadToken } });
+    await api(`/topics/${t.id}/${asDraft ? 'document-drafts' : 'documents'}/confirm`, { method: 'POST', body: { uploadToken: init.uploadToken } });
   };
-  const submit = async (v) => {
+  const submitWithMode = async (v, asDraft) => {
     const err = await execSubmit(qc, t.id, setError, FIELDS, async () => {
       if (kind === 'LINK') {
-        await api(`/topics/${t.id}/documents/links`, { method: 'POST', body: v });
+        await api(`/topics/${t.id}/${asDraft ? 'document-drafts' : 'documents'}/links`, { method: 'POST', body: v });
       } else if (directUpload) {
-        await uploadDirect(v);
+        await uploadDirect(v, asDraft);
       } else {
-        await uploadMultipart(v);
+        await uploadMultipart(v, asDraft);
       }
       if (fileInputRef.current) fileInputRef.current.value = '';
       reset({ stage: v.stage, milestoneId: v.milestoneId ?? '', title: '', url: '' });
-      toast('Đã nộp tài liệu', { type: 'success' });
+      toast(asDraft ? 'Đã lưu bản nháp' : 'Đã nộp tài liệu', { type: 'success' });
     });
     if (err?.status === 429) cd.start(err.retryAfter);
   };
+  const submit = (v) => submitWithMode(v, false);
+  const saveDraft = handleSubmit((v) => submitWithMode(v, true));
   const hintId = `${fileId}-hint`;
   const errorId = errors.file ? `${fileId}-error` : undefined;
   return (
@@ -294,7 +436,10 @@ function SubmitForm({ topic: t, milestones, directUpload }) {
       )}
       <FormError error={errors.root?.message} />
       {cd.active && <p role="status" className="text-sm text-amber-800">{cd.message}</p>}
-      <button type="submit" disabled={isSubmitting || cd.active} className={btnPrimary}>{isSubmitting ? 'Đang tải lên…' : 'Nộp'}</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={isSubmitting || cd.active} className={btnPrimary}>{isSubmitting ? 'Đang xử lý…' : 'Nộp'}</button>
+        <button type="button" disabled={isSubmitting || cd.active} className={btnGhost} onClick={saveDraft}>Lưu bản nháp</button>
+      </div>
     </form>
   );
 }
