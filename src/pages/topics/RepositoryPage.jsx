@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, Award, BookOpenCheck, CalendarRange, Download, ExternalLink, FileText, Layers, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Award, BookOpenCheck, CalendarRange, Download, ExternalLink, Eye, FileText, Layers, UserRound, Users } from 'lucide-react';
 import { DOCUMENT_STAGE_LABEL, FINAL_RESULT_LABEL, REPOSITORY_RESULTS, TOPIC_ORIGIN_LABEL } from '@nckh/shared';
 import { api } from '../../lib/api.js';
 import { fmtSize } from '../../lib/execution.js';
@@ -10,6 +10,7 @@ import { toast } from '../../lib/toast.js';
 import { useCatalog } from '../../lib/queries.js';
 import { pickEnum, pickPage, pickYear, useUrlParams } from '../../lib/urlParams.js';
 import { DebouncedInput, FilterSelect } from '../../components/ListFilters.jsx';
+import { PdfPreviewDialog, isPdfFile } from '../../components/PdfPreviewDialog.jsx';
 import { Badge, PageHeader, Pager, QueryBox, btnGhost, card, initials } from '../../components/ui.jsx';
 
 // R25 – API_GD2 §9.2. Chỉ hiện đúng các trường API trả (không thành viên, GVHD, file)
@@ -82,6 +83,7 @@ export function RepositoryPage() {
 export function RepositoryDetailPage() {
   const { code } = useParams();
   const [downloadingId, setDownloadingId] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
   const query = useQuery({ queryKey: ['repository', 'item', code], queryFn: async () => (await api(`/repository/${encodeURIComponent(code)}`)).topic });
   const downloadDoc = async (docId) => {
     setDownloadingId(docId);
@@ -181,7 +183,12 @@ export function RepositoryDetailPage() {
                             <p className="break-all text-sm font-medium text-foreground">{d.fileName}{d.sizeBytes != null && ` · ${fmtSize(d.sizeBytes)}`}</p>
                             <p className="text-xs text-muted-foreground">Nộp lúc {fmtDateTime(d.uploadedAt)}</p>
                           </div>
-                          <div className="shrink-0">
+                          <div className="flex shrink-0 flex-wrap gap-2">
+                            {isPdfFile(d) && (
+                              <button type="button" className={btnGhost} onClick={() => setPreviewDoc(d)}>
+                                <Eye aria-hidden="true" className="size-4" />Xem trước
+                              </button>
+                            )}
                             {d.kind === 'FILE' && (
                               <button type="button" className={btnGhost} disabled={downloadingId === d.id} onClick={() => downloadDoc(d.id)}>
                                 <Download aria-hidden="true" className="size-4" />
@@ -196,6 +203,13 @@ export function RepositoryDetailPage() {
                   </ul>
                 )}
               </div>
+              {previewDoc && (
+                <PdfPreviewDialog
+                  file={previewDoc}
+                  getUrl={async () => (await api(`/repository/${encodeURIComponent(code)}/documents/${previewDoc.id}/download-url`, { method: 'POST', body: {} })).url}
+                  onClose={() => setPreviewDoc(null)}
+                />
+              )}
             </div>
           )}
         </QueryBox>

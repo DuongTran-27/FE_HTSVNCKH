@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, Lock, Upload, X } from 'lucide-react';
+import { Eye, FileText, Lock, Upload, X } from 'lucide-react';
 import { DEFAULT_ROUND_CONFIG, DOCUMENT_STAGE_LABEL, MILESTONE_EVAL_LABEL, documentDraftUpdateSchema, documentLinkSchema, documentUploadFieldsSchema } from '@nckh/shared';
 import { ApiError, api } from '../../lib/api.js';
 import { execSubmit, fileError, fmtSize, useMilestones } from '../../lib/execution.js';
@@ -12,6 +12,7 @@ import { useCooldown } from '../../lib/useCooldown.js';
 import { ExecShell } from '../../components/ExecShell.jsx';
 import { FeedbackForm, FeedbackList } from '../../components/Feedback.jsx';
 import { FormField } from '../../components/FormField.jsx';
+import { PdfPreviewDialog, isPdfFile } from '../../components/PdfPreviewDialog.jsx';
 import { Label } from '@/components/ui/label';
 import { Badge, FormError, Options, Pager, QueryBox, btnGhost, btnPrimary } from '../../components/ui.jsx';
 
@@ -88,6 +89,7 @@ function DraftRow({ topic: t, d, milestones }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(null);
+  const [preview, setPreview] = useState(false);
   const milestone = milestones.find((m) => m.id === d.milestoneId);
   const safeLink = d.externalUrl?.startsWith('https://') ? d.externalUrl : null;
   const stages = t.permissions?.uploadProposal ? ['PROPOSAL'] : ['MIDTERM', 'FINAL', 'OTHER'];
@@ -130,11 +132,19 @@ function DraftRow({ topic: t, d, milestones }) {
       <p className="break-words text-sm text-slate-600">Lưu bởi {d.createdBy?.fullName} · {fmtDateTime(d.updatedAt)}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btnPrimary} disabled={!!busy} onClick={submitDraft}>{busy === 'submit' ? 'Đang nộp…' : 'Nộp chính thức'}</button>
+        {isPdfFile(d) && <button type="button" className={btnGhost} disabled={!!busy} onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-4" />Xem trước</button>}
         {d.kind === 'FILE' && <button type="button" className={btnGhost} disabled={!!busy} onClick={downloadDraft}>{busy === 'download' ? 'Đang xử lý…' : 'Tải xem thử'}</button>}
         {safeLink && <a href={safeLink} target="_blank" rel="noopener noreferrer" className={btnGhost}>Mở đường dẫn</a>}
         <button type="button" className={btnGhost} disabled={!!busy} onClick={() => setEditing((v) => !v)}>{editing ? 'Đóng sửa' : 'Sửa'}</button>
         <button type="button" className={`${btnGhost} text-red-700 hover:bg-red-50`} disabled={!!busy} onClick={deleteDraft}>{busy === 'delete' ? 'Đang xóa…' : 'Xóa nháp'}</button>
       </div>
+      {preview && (
+        <PdfPreviewDialog
+          file={d}
+          getUrl={async () => (await api(`/document-drafts/${d.id}/download-url`, { method: 'POST', body: {} })).url}
+          onClose={() => setPreview(false)}
+        />
+      )}
       {editing && <DraftEditForm topicId={t.id} d={d} stages={stages} milestones={milestones} onDone={() => setEditing(false)} />}
     </li>
   );
@@ -209,6 +219,7 @@ function DraftEditForm({ topicId, d, stages, milestones, onDone }) {
 function DocumentRow({ topic: t, d, milestone }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
   // FR24: xin URL ký mỗi lần bấm (kiểm quyền + ghi lịch sử ở server), không lưu URL
   const download = async () => {
     setBusy(true);
@@ -235,10 +246,18 @@ function DocumentRow({ topic: t, d, milestone }) {
       <p className="break-all">{d.fileName}{d.sizeBytes != null && ` · ${fmtSize(d.sizeBytes)}`}</p>
       <p className="break-words text-sm text-slate-700">{d.uploadedBy?.fullName} · {fmtDateTime(d.uploadedAt)}</p>
       <div className="flex flex-wrap gap-2">
+        {isPdfFile(d) && <button type="button" className={btnGhost} disabled={busy} onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-4" />Xem trước</button>}
         {d.kind === 'FILE' && <button type="button" className={btnGhost} disabled={busy} onClick={download}>{busy ? 'Đang xử lý…' : 'Tải về'}</button>}
         {safeLink && <a href={safeLink} target="_blank" rel="noopener noreferrer" className={btnGhost}>Mở đường dẫn</a>}
         <button type="button" className={btnGhost} aria-expanded={open} onClick={() => setOpen((v) => !v)}>Nhận xét ({d.feedbackCount ?? 0})</button>
       </div>
+      {preview && (
+        <PdfPreviewDialog
+          file={d}
+          getUrl={async () => (await api(`/documents/${d.id}/download-url`, { method: 'POST', body: {} })).url}
+          onClose={() => setPreview(false)}
+        />
+      )}
       {open && (
         <div className="space-y-2">
           <DocFeedbacks topicId={t.id} documentId={d.id} />
