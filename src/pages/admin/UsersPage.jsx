@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { inputClass } from '../../components/FormField.jsx';
 
 const FILTERS = ['role', 'facultyId', 'classId', 'isLocked', 'q'];
+const ROLE_TONE = { ADMIN: 'red', STAFF: 'amber', LECTURER: 'blue', STUDENT: 'slate' };
 
 // R18 – API_GD2 §3.2 GET /api/users
 export function UsersPage() {
@@ -38,7 +39,7 @@ export function UsersPage() {
 
   return (
     <section>
-      <PageHeader title="Tài khoản" description="Tài khoản sinh viên, giảng viên và cán bộ; khóa, mở khóa, đặt lại mật khẩu.">
+      <PageHeader eyebrow="Quản trị hệ thống" title="Tài khoản" description="Tài khoản sinh viên, giảng viên và cán bộ; khóa, mở khóa, đặt lại mật khẩu.">
         <Link to="/quan-ly/tai-khoan/nhap-csv" className={btnGhost}><Upload aria-hidden="true" className="size-4" />Nhập CSV</Link>
         <Link to="/quan-ly/tai-khoan/moi" className={btnPrimary}><UserPlus aria-hidden="true" className="size-4" />Tạo tài khoản</Link>
       </PageHeader>
@@ -80,10 +81,10 @@ export function UsersPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap"><Link className="font-medium text-blue-700 tabular-nums hover:underline underline-offset-4" to={`/quan-ly/tai-khoan/${u.id}`}>{u.code}</Link></td>
+                        <td className="px-4 py-3 whitespace-nowrap"><Link className="inline-flex rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-blue-800 tabular-nums hover:bg-blue-50 hover:underline underline-offset-4" to={`/quan-ly/tai-khoan/${u.id}`}>{u.code}</Link></td>
                         <td className="px-4 py-3">
-                          <p className="whitespace-nowrap">{ROLE_LABEL[u.role]}</p>
-                          {facName[u.facultyId] && <p className="text-xs text-muted-foreground">{facName[u.facultyId]}</p>}
+                          <Badge tone={ROLE_TONE[u.role] ?? 'slate'}>{ROLE_LABEL[u.role]}</Badge>
+                          {facName[u.facultyId] && <p className="mt-1 text-xs text-muted-foreground">{facName[u.facultyId]}</p>}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{clsCode[u.classId] ?? '—'}</td>
                         <td className="px-4 py-3">

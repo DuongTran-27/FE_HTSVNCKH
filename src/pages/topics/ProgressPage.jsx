@@ -50,19 +50,25 @@ function ProgressItem({ topic: t, p }) {
   const [editing, setEditing] = useState(false);
   // Chỉ chính tác giả sửa được và chỉ khi chưa bị khóa (FR10); backend kiểm lại
   const canEdit = t.permissions?.addProgress && p.author?.id === user.id && !p.lockedAt;
+  const pct = Math.min(100, Math.max(0, Number(p.percent) || 0));
   return (
-    <li className="space-y-2 rounded-xl border bg-card p-4 shadow-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-lg font-bold">{p.percent}%</span>
-        <Badge tone="amber">Tự khai</Badge>
-        {p.lockedAt && <Badge>Đã được giảng viên hướng dẫn nhận xét – không sửa được</Badge>}
+    <li className="bento-tile space-y-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-lg font-bold text-blue-900 tabular-nums ring-1 ring-blue-100">{p.percent}%</span>
+          <Badge tone="amber">Tự khai</Badge>
+          {p.lockedAt && <Badge>Đã được giảng viên hướng dẫn nhận xét – không sửa được</Badge>}
+        </div>
+        <p className="break-words text-xs text-muted-foreground">{p.author?.fullName} ({p.author?.code}) · {fmtDateTime(p.createdAt)}</p>
       </div>
-      <p className="break-words text-sm text-slate-700">{p.author?.fullName} ({p.author?.code}) · {fmtDateTime(p.createdAt)}</p>
+      <svg aria-hidden="true" viewBox="0 0 100 4" preserveAspectRatio="none" className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <rect x={0} y={0} width={pct} height={4} className="fill-blue-600" />
+      </svg>
       {editing ? <ProgressForm topic={t} p={p} onDone={() => setEditing(false)} /> : (
-        <dl className="space-y-1 break-words">
-          <dt className="font-medium">Việc đã làm</dt><dd className="whitespace-pre-wrap">{p.done}</dd>
-          <dt className="font-medium">Khó khăn</dt><dd className="whitespace-pre-wrap">{p.issues || '—'}</dd>
-          <dt className="font-medium">Kế hoạch tới</dt><dd className="whitespace-pre-wrap">{p.nextPlan}</dd>
+        <dl className="grid gap-3 break-words rounded-xl bg-muted/35 p-3.5 text-sm sm:grid-cols-3">
+          <div className="space-y-1"><dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Việc đã làm</dt><dd className="whitespace-pre-wrap text-foreground">{p.done}</dd></div>
+          <div className="space-y-1"><dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Khó khăn</dt><dd className="whitespace-pre-wrap text-foreground">{p.issues || '—'}</dd></div>
+          <div className="space-y-1"><dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Kế hoạch tới</dt><dd className="whitespace-pre-wrap text-foreground">{p.nextPlan}</dd></div>
         </dl>
       )}
       {canEdit && !editing && <button type="button" className={btnGhost} onClick={() => setEditing(true)}>Sửa</button>}

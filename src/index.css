@@ -45,9 +45,9 @@
 
   /* Đường cong ease-out mạnh (skill review-animations, Emil Kowalski): ease-out có sẵn của CSS quá yếu */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-fade-up: fade-up 0.2s var(--ease-out-strong) both;
+  --animate-fade-up: fade-up 0.24s var(--ease-out-strong) both;
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(4px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
   }
   /* Đóng dấu: một lần duy nhất khi mở trang chi tiết đề tài */
@@ -195,5 +195,38 @@
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+/* Tiện ích nền & hiệu ứng thuần CSS (an toàn CSP style-src 'self', không phụ thuộc ảnh/script ngoài) */
+@layer utilities {
+  .bg-swiss-grid {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .bg-hero-mesh {
+    background-color: var(--color-navy);
+    background-image:
+      radial-gradient(60% 55% at 15% 15%, rgb(215 33 52 / 0.24), transparent 70%),
+      radial-gradient(50% 50% at 88% 82%, rgb(254 189 37 / 0.16), transparent 70%),
+      radial-gradient(65% 65% at 60% 25%, rgb(60 68 103 / 0.45), transparent 75%);
+  }
+  .bg-page-atmosphere {
+    background-image:
+      radial-gradient(750px 320px at 85% -6%, rgb(31 34 81 / 0.045), transparent 70%),
+      radial-gradient(600px 280px at 10% 0%, rgb(215 33 52 / 0.03), transparent 70%);
+  }
+  .dark .bg-page-atmosphere {
+    background-image:
+      radial-gradient(750px 320px at 85% -6%, rgb(99 102 241 / 0.1), transparent 70%),
+      radial-gradient(600px 280px at 10% 0%, rgb(215 33 52 / 0.08), transparent 70%);
+  }
+  .bento-tile {
+    @apply rounded-2xl border bg-card text-card-foreground shadow-sm transition-[border-color,box-shadow,transform] duration-200 ease-out;
+  }
+  .bento-tile-interactive:hover {
+    @apply -translate-y-0.5 border-blue-200 shadow-md;
   }
 }

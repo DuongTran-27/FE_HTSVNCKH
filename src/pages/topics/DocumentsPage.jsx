@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, Upload, X } from 'lucide-react';
+import { FileText, Lock, Upload, X } from 'lucide-react';
 import { DEFAULT_ROUND_CONFIG, DOCUMENT_STAGE_LABEL, MILESTONE_EVAL_LABEL, documentDraftUpdateSchema, documentLinkSchema, documentUploadFieldsSchema } from '@nckh/shared';
 import { ApiError, api } from '../../lib/api.js';
 import { execSubmit, fileError, fmtSize, useMilestones } from '../../lib/execution.js';
@@ -42,29 +42,44 @@ function Documents({ topic: t }) {
   }
   const groupTitle = (key) => (key === 'PROPOSAL' ? DOCUMENT_STAGE_LABEL.PROPOSAL : `Mốc: ${milestones.find((m) => m.id === key)?.name ?? '…'}`);
   return (
-    <div className="space-y-4">
-      {canUpload && <SubmitForm topic={t} milestones={milestones} directUpload={directUpload} />}
-      {canUpload && draftItems.length > 0 && (
-        <section className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/40 p-4" aria-label="Bản nháp tài liệu">
-          <div>
-            <h2 className="font-bold text-amber-950">Bản nháp của nhóm ({draftItems.length})</h2>
-            <p className="text-sm text-amber-900">Chỉ thành viên trong nhóm nhìn thấy. Giảng viên hướng dẫn chưa nhận được cho tới khi bạn bấm Nộp chính thức.</p>
-          </div>
-          <ul className="space-y-2">
-            {draftItems.map((d) => <DraftRow key={d.id} topic={t} d={d} milestones={milestones} />)}
-          </ul>
-        </section>
+    <div className={canUpload ? 'grid gap-6 xl:grid-cols-12 xl:items-start' : 'space-y-5'}>
+      {canUpload && (
+        <div className="xl:col-span-5 xl:sticky xl:top-20">
+          <SubmitForm topic={t} milestones={milestones} directUpload={directUpload} />
+        </div>
       )}
-      <QueryBox query={docs} empty="Chưa có tài liệu nào được nộp." isEmpty={(d) => (d?.items ?? []).length === 0}>
-        {() => [...groups].map(([key, items]) => (
-          <section key={key} className="space-y-2">
-            <h2 className="break-words font-bold">{groupTitle(key)}</h2>
-            <ul className="space-y-2">
-              {items.map((d) => <DocumentRow key={d.id} topic={t} d={d} milestone={milestones.find((m) => m.id === d.milestoneId)} />)}
+      <div className={canUpload ? 'space-y-5 xl:col-span-7' : 'space-y-5'}>
+        {canUpload && draftItems.length > 0 && (
+          <section className="space-y-3 rounded-2xl border border-amber-300/90 bg-amber-50/45 p-4 shadow-xs sm:p-5" aria-label="Bản nháp tài liệu">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 font-bold text-amber-950">
+                  <Lock aria-hidden="true" className="size-4 text-amber-700" />
+                  Bản nháp của nhóm ({draftItems.length})
+                </h2>
+                <p className="mt-0.5 text-sm text-amber-900/90">Chỉ thành viên trong nhóm nhìn thấy. Giảng viên hướng dẫn chưa nhận được cho tới khi bạn bấm Nộp chính thức.</p>
+              </div>
+              <Badge tone="amber">Riêng tư</Badge>
+            </div>
+            <ul className="space-y-2.5">
+              {draftItems.map((d) => <DraftRow key={d.id} topic={t} d={d} milestones={milestones} />)}
             </ul>
           </section>
-        ))}
-      </QueryBox>
+        )}
+        <QueryBox query={docs} empty="Chưa có tài liệu nào được nộp." isEmpty={(d) => (d?.items ?? []).length === 0}>
+          {() => [...groups].map(([key, items]) => (
+            <section key={key} className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+              <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+                <h2 className="break-words text-base font-bold">{groupTitle(key)}</h2>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{items.length} phiên bản</span>
+              </div>
+              <ul className="space-y-3 border-l-2 border-border/80 pl-4">
+                {items.map((d) => <DocumentRow key={d.id} topic={t} d={d} milestone={milestones.find((m) => m.id === d.milestoneId)} />)}
+              </ul>
+            </section>
+          ))}
+        </QueryBox>
+      </div>
     </div>
   );
 }
@@ -104,7 +119,7 @@ function DraftRow({ topic: t, d, milestones }) {
   const deleteDraft = () => runAction('delete', () => api(`/document-drafts/${d.id}`, { method: 'DELETE' }), 'Đã xóa bản nháp');
 
   return (
-    <li className="space-y-2 rounded-xl border border-amber-200 bg-white p-4 shadow-xs">
+    <li className="space-y-2 rounded-xl border border-amber-200/90 bg-card p-4 shadow-xs">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone="amber">Bản nháp</Badge>
         <Badge>{DOCUMENT_STAGE_LABEL[d.stage] ?? d.stage}</Badge>
@@ -209,7 +224,7 @@ function DocumentRow({ topic: t, d, milestone }) {
   const canEvaluate = t.permissions?.giveFeedback && d.milestoneId && d.isLatest && milestone && milestone.evaluation !== 'PASSED';
   const safeLink = d.externalUrl?.startsWith('https://') ? d.externalUrl : null;
   return (
-    <li className="space-y-2 rounded-xl border bg-card p-4 shadow-sm">
+    <li className="space-y-2 rounded-xl border bg-muted/25 p-4 transition-colors hover:bg-muted/45">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">Phiên bản {d.version}</span>
         <Badge>{DOCUMENT_STAGE_LABEL[d.stage] ?? d.stage}</Badge>

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, matchPath, useLocation } from 'react-router';
 import {
   Archive, BarChart3, CalendarRange, ChevronRight, ClipboardCheck, FileStack, FlaskConical, GitPullRequestArrow, History,
-  KeyRound, LayoutDashboard, LibraryBig, LogOut, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, Tags, UserCheck, UserRound, Users,
+  KeyRound, LayoutDashboard, LibraryBig, LogOut, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, Tags, UserCheck, UserRound, Users,
 } from 'lucide-react';
 import { logout } from '../lib/api.js';
 import { useAuth } from '../lib/auth.js';
 import { ROLE_LABEL } from '@nckh/shared';
 import { NotificationBell } from './NotificationBell.jsx';
+import { CommandPalette } from './CommandPalette.jsx';
 import { MENU, SCREENS } from '../lib/nav.js';
 import { setTheme, useTheme } from '../lib/theme.js';
 import { initials } from './ui.jsx';
@@ -86,6 +87,7 @@ export function Layout() {
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [drawer, setDrawer] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const theme = useTheme();
   if (!user) return null; // đang đăng xuất, router sắp chuyển về /dang-nhap
   if (user.mustChangePassword && pathname !== '/doi-mat-khau') return <Navigate to="/doi-mat-khau" replace />;
@@ -97,10 +99,10 @@ export function Layout() {
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const ThemeIcon = theme === 'dark' ? Sun : Moon;
   return (
-    <div className={cn('min-h-screen lg:grid', collapsed ? 'lg:grid-cols-[4.5rem_1fr]' : 'lg:grid-cols-[16rem_1fr]')}>
-      <aside className="flex items-center bg-navy text-white lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:items-stretch">
+    <div className={cn('min-h-screen lg:grid', collapsed ? 'lg:grid-cols-[4.5rem_1fr]' : 'lg:grid-cols-[16.25rem_1fr]')}>
+      <aside className="flex items-center border-r border-white/10 bg-gradient-to-b from-navy via-navy to-[#141738] text-white lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:items-stretch">
         <Link to="/" className={cn('flex min-h-11 items-center gap-3 px-4 py-3 focus-visible:outline-vlu-gold lg:h-16', collapsed && 'lg:justify-center lg:px-0')}>
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-vlu-red text-white shadow-sm"><FlaskConical aria-hidden="true" className="size-5" /></span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-vlu-red text-white shadow-sm ring-1 ring-white/15"><FlaskConical aria-hidden="true" className="size-5" /></span>
           <span className={cn('leading-tight', collapsed && 'lg:sr-only')}>
             <span className="block font-bold text-white">Nghiên cứu khoa học</span>
             <span className="block text-xs text-white/60">Khoa Công nghệ Thông tin</span>
@@ -138,10 +140,22 @@ export function Layout() {
           </nav>
         </DialogContent>
       </Dialog>
-      <div className="min-w-0">
-        <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <div className="bg-page-atmosphere min-w-0">
+        <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
           <div className="flex min-h-16 flex-wrap items-center justify-end gap-1 px-4 py-2 lg:px-8">
             <div className="mr-auto min-w-0"><Breadcrumbs pathname={pathname} /></div>
+            {!user.mustChangePassword && (
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Tìm nhanh màn hình"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-card/80 px-3 text-sm text-muted-foreground shadow-xs transition-colors hover:border-blue-200 hover:bg-accent hover:text-blue-900"
+              >
+                <Search aria-hidden="true" className="size-4" />
+                <span className="hidden md:inline">Tìm nhanh</span>
+                <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium md:inline-block">Ctrl K</kbd>
+              </button>
+            )}
             <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-pressed={theme === 'dark'} title="Chế độ tối" className={linkClass({ isActive: false })}>
               <ThemeIcon aria-hidden="true" className="size-4" /><span className="sr-only">Chế độ tối</span>
             </button>
@@ -150,11 +164,14 @@ export function Layout() {
             {!user.mustChangePassword && <NavLink to="/doi-mat-khau" className={linkClass}><KeyRound aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Đổi mật khẩu</span></NavLink>}
             <button type="button" onClick={logout} className={linkClass({ isActive: false })}><LogOut aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Đăng xuất</span></button>
             <div className="ml-1 flex min-w-0 items-center gap-2.5 border-l pl-3">
-              <Avatar aria-hidden="true" className="size-9"><AvatarFallback className="bg-navy text-xs font-semibold text-white dark:bg-blue-200">{initials(user.fullName)}</AvatarFallback></Avatar>
+              <Avatar aria-hidden="true" className="size-9 ring-1 ring-border"><AvatarFallback className="bg-navy text-xs font-semibold text-white dark:bg-blue-200">{initials(user.fullName)}</AvatarFallback></Avatar>
               <span className="hidden min-w-0 text-sm leading-tight md:block"><span className="block max-w-48 truncate font-semibold">{user.fullName}</span><span className="text-xs text-muted-foreground">{ROLE_LABEL[user.role] ?? user.role}</span></span>
             </div>
           </div>
         </header>
+        {!user.mustChangePassword && (
+          <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} menu={menu} role={user.role} iconMap={ICON} />
+        )}
         <div className="mx-auto max-w-[100rem] p-4 sm:p-6 lg:p-8"><Outlet /></div>
       </div>
     </div>

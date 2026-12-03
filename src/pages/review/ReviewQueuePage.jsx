@@ -31,8 +31,8 @@ export function ReviewQueuePage() {
   const now = Date.now();
   return (
     <section>
-      <PageHeader title="Hàng chờ xét duyệt" description="Hồ sơ gửi sớm nhất nằm trên cùng. Hồ sơ quá hạn xét duyệt được đánh dấu đỏ." />
-      <div className="grid gap-2 sm:grid-cols-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+      <PageHeader eyebrow="Thẩm định hồ sơ" title="Hàng chờ xét duyệt" description="Hồ sơ gửi sớm nhất nằm trên cùng. Hồ sơ quá hạn xét duyệt được đánh dấu đỏ." />
+      <div className="grid gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-3 sm:p-5">
         <select aria-label="Đợt" className={inputClass} value={roundId} onChange={(e) => set('roundId', e.target.value)}>
           <Options placeholder="Mọi đợt" options={(rounds.data ?? []).map((r) => ({ value: r.id, label: `${r.name} (${r.academicYear})` }))} />
         </select>
@@ -44,29 +44,34 @@ export function ReviewQueuePage() {
           <button type="submit" className={btnGhost}><Search aria-hidden="true" className="size-4" />Tìm</button>
         </form>
       </div>
-      <div className="mt-3">
+      <div className="mt-4">
         <QueryBox query={query} empty="Không có hồ sơ nào chờ xét duyệt." isEmpty={(d) => d.items.length === 0}>
           {(d) => (
             <>
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {d.items.map((t) => {
                   const late = t.round.reviewDeadline && new Date(t.round.reviewDeadline).getTime() < now;
                   return (
-                    <li key={t.id} className={`relative rounded-xl border bg-card p-4 pr-10 shadow-sm transition-shadow hover:shadow-md ${late ? 'border-red-200 border-l-4 border-l-red-600' : 'border-slate-300'}`}>
-                      <ChevronRight aria-hidden="true" className="absolute top-1/2 right-3 size-5 -translate-y-1/2 text-slate-300" />
-                      <Link to={`/xet-duyet/${t.id}`} state={{ from: here.pathname + here.search }} className="break-words font-medium text-blue-700 underline-offset-4 hover:underline">{t.code} – {t.title}</Link>
-                      <p className="mt-1 text-sm text-slate-700">{t.round.name} · Trưởng nhóm: {t.leader?.fullName} · {t.memberCount} thành viên · Giảng viên hướng dẫn: {t.advisor?.fullName ?? 'Chưa có'}</p>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        <span className="inline-flex items-center gap-1.5 text-slate-600"><Send aria-hidden="true" className="size-3.5" />Gửi lúc {fmtDateTime(t.latestSubmission?.createdAt)} (lần {t.latestSubmission?.seq})</span>
-                        <span className={`inline-flex items-center gap-1.5 ${late ? 'font-medium text-red-700' : 'text-slate-600'}`}><Clock aria-hidden="true" className="size-3.5" />Hạn xét duyệt {fmtDateTime(t.round.reviewDeadline)}</span>
+                    <li key={t.id} className={`bento-tile bento-tile-interactive group relative p-5 pr-12 ${late ? 'border-red-200 border-l-4 border-l-red-600 bg-red-50/20' : 'border-l-4 border-l-blue-600'}`}>
+                      <ChevronRight aria-hidden="true" className="absolute top-1/2 right-4 size-5 -translate-y-1/2 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-700" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone="blue">Lần gửi {t.latestSubmission?.seq}</Badge>
                         {late && <Badge tone="red">Quá hạn</Badge>}
                         <SimilarityLevelCell level={t.latestSimilarityLevel} status={t.latestSimilarityStatus} unchecked={t.latestSubmission?.unchecked} />
+                      </div>
+                      <Link to={`/xet-duyet/${t.id}`} state={{ from: here.pathname + here.search }} className="mt-2 block break-words text-base font-bold text-blue-900 underline-offset-4 group-hover:text-blue-700 group-hover:underline">
+                        {t.code} – {t.title}
+                      </Link>
+                      <p className="mt-1.5 text-sm text-muted-foreground">{t.round.name} · Trưởng nhóm: <span className="font-medium text-foreground">{t.leader?.fullName}</span> ({t.memberCount} thành viên) · GVHD: <span className="font-medium text-foreground">{t.advisor?.fullName ?? 'Chưa có'}</span></p>
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Send aria-hidden="true" className="size-3.5" />Gửi lúc {fmtDateTime(t.latestSubmission?.createdAt)}</span>
+                        <span className={`inline-flex items-center gap-1.5 tabular-nums ${late ? 'font-semibold text-red-700' : 'text-muted-foreground'}`}><Clock aria-hidden="true" className="size-3.5" />Hạn xét duyệt {fmtDateTime(t.round.reviewDeadline)}</span>
                       </p>
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-3 text-sm text-slate-500">Thứ tự gần đúng theo thời điểm gửi.</p>
+              <p className="mt-3 text-xs text-muted-foreground">Thứ tự gần đúng theo thời điểm gửi.</p>
               <Pager page={d.page} pageSize={d.pageSize} total={d.total} onPage={(p) => set('page', String(p))} />
             </>
           )}

@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { qs } from '../../lib/format.js';
 import { pickPage, useUrlParams } from '../../lib/urlParams.js';
@@ -21,14 +22,20 @@ export function CouncilListPage() {
   });
   return (
     <section>
-      <PageHeader title="Hội đồng"><Link to="/hoi-dong/moi" className={btnPrimary}>Lập hội đồng</Link></PageHeader>
-      <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 sm:p-5">
+      <PageHeader
+        eyebrow="Hội đồng nghiệm thu"
+        title="Hội đồng"
+        description="Thành lập hội đồng bảo vệ, phân công ủy viên chấm điểm và theo dõi trạng thái khóa điểm."
+      >
+        <Link to="/hoi-dong/moi" className={btnPrimary}><Plus aria-hidden="true" className="size-4" />Lập hội đồng</Link>
+      </PageHeader>
+      <div className="grid gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-2 sm:p-5">
         <DebouncedInput label="Tìm kiếm" value={params.q} onCommit={(v) => u.set('q', v)} placeholder="Mã hoặc tên hội đồng" />
         <FilterSelect label="Đợt" value={params.roundId} onChange={(v) => u.set('roundId', v)} placeholder="Mọi đợt"
           options={(rounds.data ?? []).map((r) => ({ value: r.id, label: `${r.name} (${r.academicYear})` }))} />
       </div>
-      {u.any && <button type="button" className={`${btnGhost} mt-2`} onClick={u.clear}>Xóa bộ lọc</button>}
-      <div className="mt-3">
+      {u.any && <button type="button" className={`${btnGhost} mt-3`} onClick={u.clear}>Xóa bộ lọc</button>}
+      <div className="mt-4">
         <QueryBox query={query} empty={u.any ? 'Không có hội đồng nào khớp bộ lọc.' : 'Chưa có hội đồng nào trong đợt này.'} isEmpty={(d) => d.items.length === 0}>
           {(d) => (
             <>
@@ -38,16 +45,16 @@ export function CouncilListPage() {
               </div>
               <ul className="space-y-3">
                 {d.items.map((c) => (
-                  <li key={c.id} className={`rounded-xl border bg-card p-4 shadow-sm lg:grid lg:items-center lg:gap-3 ${COLS}`}>
-                    <span className="font-medium tabular-nums text-muted-foreground">{c.code}</span>
+                  <li key={c.id} className={`bento-tile bento-tile-interactive p-4 lg:grid lg:items-center lg:gap-3 ${COLS}`}>
+                    <span className="inline-flex w-fit rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-muted-foreground">{c.code}</span>
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Link to={`/hoi-dong/${c.id}`} className="break-words font-semibold text-blue-900 underline-offset-4 hover:underline">{c.name}</Link>
+                      <Link to={`/hoi-dong/${c.id}`} className="break-words font-bold text-blue-900 underline-offset-4 hover:text-blue-700 hover:underline">{c.name}</Link>
                       {c.locked && <Badge tone="green">Đã có điểm</Badge>}
                     </span>
-                    <span className="block text-sm">{c.round?.name} ({c.round?.academicYear})</span>
-                    <span className="block text-sm"><span className="lg:sr-only">Chủ tịch: </span>{c.members.find((m) => m.role === 'CHAIR')?.fullName ?? '—'}</span>
-                    <span className="text-sm tabular-nums">{c.members.length}<span className="lg:sr-only"> thành viên</span></span>
-                    <span className="ml-3 text-sm tabular-nums lg:ml-0">{c.assignmentCount}<span className="lg:sr-only"> đề tài</span></span>
+                    <span className="block text-sm text-muted-foreground">{c.round?.name} ({c.round?.academicYear})</span>
+                    <span className="block text-sm font-medium text-foreground"><span className="lg:sr-only">Chủ tịch: </span>{c.members.find((m) => m.role === 'CHAIR')?.fullName ?? '—'}</span>
+                    <span className="text-sm font-medium tabular-nums">{c.members.length}<span className="lg:sr-only"> thành viên</span></span>
+                    <span className="ml-3 text-sm font-medium tabular-nums lg:ml-0">{c.assignmentCount}<span className="lg:sr-only"> đề tài</span></span>
                   </li>
                 ))}
               </ul>

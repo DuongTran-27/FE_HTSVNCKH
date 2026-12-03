@@ -1,5 +1,6 @@
 import { Link, NavLink, useParams } from 'react-router';
 import { TOPIC_STATUS_LABEL } from '@nckh/shared';
+import { FileText, Flag, GitPullRequestArrow, Info, Kanban, TrendingUp } from 'lucide-react';
 import { useTopic } from '../lib/queries.js';
 import { EXEC_STATUSES } from '../lib/execution.js';
 import { Badge, QueryBox, STATUS_TONE, btnGhost, card } from './ui.jsx';
@@ -20,8 +21,8 @@ export function TopicQuery({ children }) {
   return <QueryBox query={query}>{children}</QueryBox>;
 }
 
-const tab = ({ isActive }) => 'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors '
-  + (isActive ? 'bg-blue-50 text-blue-800 ring-1 ring-blue-700/15' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900');
+const tab = ({ isActive }) => 'inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all '
+  + (isActive ? 'bg-card text-blue-900 shadow-xs ring-1 ring-border/80' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground');
 
 /** Tab thực hiện của đề tài (UI §2.7). Hiện theo permissions.readExecution của server */
 export function ExecTabs({ topic: t }) {
@@ -29,13 +30,13 @@ export function ExecTabs({ topic: t }) {
   const exec = EXEC_STATUSES.includes(t.status);
   const base = `/de-tai/${t.id}`;
   return (
-    <nav aria-label="Thực hiện đề tài" className="flex flex-wrap gap-1">
-      <NavLink end to={base} className={tab}>Thông tin</NavLink>
-      {exec && <NavLink to={`${base}/moc`} className={tab}>Mốc</NavLink>}
-      {exec && <NavLink to={`${base}/kanban`} className={tab}>Kanban</NavLink>}
-      {exec && <NavLink to={`${base}/tien-do`} className={tab}>Tiến độ</NavLink>}
-      <NavLink to={`${base}/tai-lieu`} className={tab}>Tài liệu</NavLink>
-      <NavLink to={`${base}/yeu-cau`} className={tab}>Yêu cầu</NavLink>
+    <nav aria-label="Thực hiện đề tài" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-muted/65 p-1 ring-1 ring-border/70">
+      <NavLink end to={base} className={tab}><Info aria-hidden="true" className="size-4" />Thông tin</NavLink>
+      {exec && <NavLink to={`${base}/moc`} className={tab}><Flag aria-hidden="true" className="size-4" />Mốc</NavLink>}
+      {exec && <NavLink to={`${base}/kanban`} className={tab}><Kanban aria-hidden="true" className="size-4" />Kanban</NavLink>}
+      {exec && <NavLink to={`${base}/tien-do`} className={tab}><TrendingUp aria-hidden="true" className="size-4" />Tiến độ</NavLink>}
+      <NavLink to={`${base}/tai-lieu`} className={tab}><FileText aria-hidden="true" className="size-4" />Tài liệu</NavLink>
+      <NavLink to={`${base}/yeu-cau`} className={tab}><GitPullRequestArrow aria-hidden="true" className="size-4" />Yêu cầu</NavLink>
     </nav>
   );
 }
@@ -47,9 +48,10 @@ export function ExecShell({ title, children }) {
       <TopicQuery>
         {(t) => (
           <div className="space-y-4">
-            <header className={`${card} space-y-3`}>
-              <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tracking-wide text-muted-foreground tabular-nums">{t.code}</span>
+            <header className={`${card} relative overflow-hidden space-y-3`}>
+              <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy via-vlu-red to-vlu-gold" />
+              <p className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+                <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-muted-foreground tabular-nums">{t.code}</span>
                 <span className="sr-only"> · </span>
                 <Badge tone={STATUS_TONE[t.status]}>{TOPIC_STATUS_LABEL[t.status] ?? t.status}</Badge>
               </p>
@@ -57,7 +59,7 @@ export function ExecShell({ title, children }) {
                 <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
                 {t.title && <p className="mt-1 break-words text-sm text-muted-foreground">{t.title}</p>}
               </div>
-              <div className="border-t pt-3"><ExecTabs topic={t} /></div>
+              <div className="border-t border-border/70 pt-3"><ExecTabs topic={t} /></div>
             </header>
             {children(t)}
           </div>

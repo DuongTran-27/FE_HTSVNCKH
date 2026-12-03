@@ -13,11 +13,18 @@ import { invalidateExec, useMilestones } from '../../lib/execution.js';
 import { toast } from '../../lib/toast.js';
 import { ExecShell } from '../../components/ExecShell.jsx';
 import { ReasonDialog } from '../../components/ReasonDialog.jsx';
+import { Clock3, FileCheck2, GripVertical } from 'lucide-react';
 import { Badge, QueryBox, btnGhost, btnPrimary } from '../../components/ui.jsx';
 
 // Bốn cột theo thứ tự hiển thị
 export const KANBAN_COLUMNS = [['TODO', 'Chưa nộp'], ['AWAITING', 'Chờ đánh giá'], ['NEEDS_WORK', 'Cần bổ sung'], ['PASSED', 'Đạt']];
 const COLUMN_LABEL = Object.fromEntries(KANBAN_COLUMNS);
+const COLUMN_ACCENT = {
+  TODO: { bar: 'bg-slate-400', count: 'bg-slate-200/80 text-slate-700', surface: 'bg-muted/35' },
+  AWAITING: { bar: 'bg-blue-600', count: 'bg-blue-100 text-blue-800', surface: 'bg-blue-50/35' },
+  NEEDS_WORK: { bar: 'bg-amber-500', count: 'bg-amber-100 text-amber-900', surface: 'bg-amber-50/35' },
+  PASSED: { bar: 'bg-emerald-500', count: 'bg-emerald-100 text-emerald-800', surface: 'bg-emerald-50/35' },
+};
 
 /** Cột của mốc (GD7 §10.2): Đạt → Chờ đánh giá (bản mới nhất chưa có nhận xét kèm đánh giá) → Cần bổ sung → còn lại Chưa nộp */
 export const kanbanColumn = (m) => {
@@ -98,9 +105,10 @@ function Column({ col, label, topicId, items, canMove, dragging, setDragging, on
   const [collapsed, setCollapsed] = useState(false);
   const accepts = Boolean(dragging) && kanbanTargets(dragging).includes(col);
   const descId = `kanban-col-${col}`;
+  const accent = COLUMN_ACCENT[col] ?? COLUMN_ACCENT.TODO;
   return (
     <section aria-label={label}
-      className={`min-w-0 rounded-xl border bg-muted/40 p-3 ${accepts ? 'border-blue-600 ring-2 ring-blue-600' : ''}`}
+      className={`relative min-w-0 overflow-hidden rounded-2xl border p-3.5 transition-all ${accent.surface} ${accepts ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-600' : ''}`}
       onDragOver={(e) => {
         if (!dragging) return;
         if (accepts) e.preventDefault(); // cho phép thả
@@ -111,18 +119,22 @@ function Column({ col, label, topicId, items, canMove, dragging, setDragging, on
         if (accepts) onMove(dragging, col);
         setDragging(null);
       }}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{label} <span className="tabular-nums text-muted-foreground">({items.length})</span></h2>
+      <div aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${accent.bar}`} />
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <span>{label}</span>
+          <span className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${accent.count}`}>({items.length})</span>
+        </h2>
         <button type="button" className="min-h-11 px-2 text-sm text-blue-800 lg:hidden" aria-expanded={!collapsed} onClick={() => setCollapsed((v) => !v)}>
           {collapsed ? 'Mở rộng' : 'Thu gọn'}
         </button>
       </div>
       <span id={descId} className="sr-only">Cột hiện tại: {label}</span>
-      <ul className={`mt-2 space-y-2 ${collapsed ? 'hidden lg:block' : ''}`}>
-        {items.length === 0 && <li className="text-sm text-muted-foreground">Không có mốc</li>}
+      <ul className={`mt-3 space-y-2.5 ${collapsed ? 'hidden lg:block' : ''}`}>
+        {items.length === 0 && <li className="rounded-xl border border-dashed bg-card/50 px-3 py-6 text-center text-xs text-muted-foreground">Không có mốc</li>}
         {items.map((m) => (
           <KanbanCard key={m.id} m={m} topicId={topicId} descId={descId} targets={canMove ? kanbanTargets(m) : []}
-            setDragging={setDragging} onMove={onMove} />
+            isDragging={dragging?.id === m.id} setDragging={setDragging} onMove={onMove} />
         ))}
       </ul>
     </section>
@@ -130,35 +142,45 @@ function Column({ col, label, topicId, items, canMove, dragging, setDragging, on
 }
 
 /** Thẻ mốc: tên (bấm → tab Mốc tại mốc đó), hạn, bắt buộc, bản nộp mới nhất; kéo/menu chỉ khi có cột đích */
-function KanbanCard({ m, topicId, descId, targets, setDragging, onMove }) {
+function KanbanCard({ m, topicId, descId, targets, isDragging, setDragging, onMove }) {
   const d = m.latestDocument;
   const movable = targets.length > 0;
   return (
     <li aria-describedby={descId} data-testid={`kanban-card-${m.id}`}
-      className={`space-y-1 break-words rounded-lg border bg-card p-3 shadow-sm ${movable ? 'cursor-grab' : ''}`}
+      className={`space-y-2 break-words rounded-xl border bg-card p-3.5 shadow-sm transition-[border-color,box-shadow,transform,opacity] duration-150 ${movable ? 'cursor-grab hover:border-blue-200 hover:shadow-md' : ''} ${isDragging ? 'scale-[0.98] opacity-60' : ''}`}
       {...(movable && {
         draggable: true,
         onDragStart: (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', m.id); setDragging(m); },
         onDragEnd: () => setDragging(null),
       })}>
-      <Link to={`/de-tai/${topicId}/moc#moc-${m.id}`} aria-describedby={descId} className="font-medium text-blue-800 underline-offset-4 hover:underline">{m.order}. {m.name}</Link>
-      <p className={`text-sm tabular-nums ${m.isOverdue ? 'font-medium text-red-700' : 'text-muted-foreground'}`}>
+      <div className="flex items-start justify-between gap-2">
+        <Link to={`/de-tai/${topicId}/moc#moc-${m.id}`} aria-describedby={descId} className="font-semibold text-blue-800 underline-offset-4 hover:underline">{m.order}. {m.name}</Link>
+        {movable && <GripVertical aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground/60" />}
+      </div>
+      <p className={`flex items-center gap-1.5 text-xs tabular-nums ${m.isOverdue ? 'font-semibold text-red-700' : 'text-muted-foreground'}`}>
+        <Clock3 aria-hidden="true" className="size-3.5 shrink-0" />
         Hạn: {fmtDateTime(m.dueAt)}{m.isOverdue && ' (quá hạn)'}
       </p>
-      <div className="flex flex-wrap items-center gap-1 text-sm">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
         {m.required && <Badge>Bắt buộc</Badge>}
-        {d ? <span className="text-muted-foreground">Bản nộp phiên bản {d.version}</span> : <span className="text-muted-foreground">Chưa có bản nộp</span>}
+        {d ? (
+          <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-medium text-muted-foreground">
+            <FileCheck2 aria-hidden="true" className="size-3" />Bản nộp phiên bản {d.version}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Chưa có bản nộp</span>
+        )}
         {d?.isLate && <Badge tone="red">Nộp muộn</Badge>}
       </div>
       {movable && (
         // modal={false}: tránh khóa pointer-events của body khi mở hộp thoại ngay sau khi chọn mục
         <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger className={`${btnGhost} mt-1`} aria-label={`Chuyển ${m.name} sang…`}>Chuyển sang…</DropdownMenu.Trigger>
+          <DropdownMenu.Trigger className={`${btnGhost} mt-1 w-full justify-center`} aria-label={`Chuyển ${m.name} sang…`}>Chuyển sang…</DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content align="start" className="z-50 min-w-40 rounded-md border bg-card p-1 shadow-md">
+            <DropdownMenu.Content align="start" className="z-50 min-w-40 rounded-xl border bg-card p-1 shadow-md">
               {targets.map((to) => (
                 <DropdownMenu.Item key={to} onSelect={() => onMove(m, to)}
-                  className="flex min-h-11 cursor-pointer items-center rounded px-3 text-sm outline-none data-[highlighted]:bg-muted">
+                  className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm outline-none data-[highlighted]:bg-muted">
                   {COLUMN_LABEL[to]}
                 </DropdownMenu.Item>
               ))}

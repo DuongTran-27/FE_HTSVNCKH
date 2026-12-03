@@ -13,7 +13,8 @@ export const btnPrimary = cn(buttonVariants(), press);
 export const btnGhost = cn(buttonVariants({ variant: 'outline' }), press, 'border-blue-700/30 text-blue-800 hover:border-blue-700');
 export const btnDanger = cn(buttonVariants({ variant: 'outline' }), press, 'border-destructive text-destructive hover:bg-red-50 hover:text-destructive');
 // Cùng class với Card của shadcn/ui (bo góc, viền, nền thẻ) nhưng giữ dạng chuỗi để các trang ghép thêm class
-export const card = 'rounded-2xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6';
+export const card = 'rounded-2xl border bg-card p-4 text-card-foreground shadow-sm transition-[border-color,box-shadow] duration-200 sm:p-6';
+export const cardInteractive = `${card} hover:border-blue-200 hover:shadow-md`;
 // xl: bỏ overflow để đầu bảng dính được theo trang (overflow tạo khung cuộn riêng làm sticky mất tác dụng)
 export const tableFrame = 'overflow-x-auto xl:overflow-visible rounded-2xl border bg-card shadow-sm';
 // Hộp thoại có ô nhập hoặc lựa chọn bắt buộc: bấm ra ngoài không đóng
@@ -32,14 +33,20 @@ export function useReturnFocus() {
 export const initials = (name = '') => name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
 /** Đầu trang: tiêu đề + mô tả ngắn bên trái, nút thao tác chính bên phải */
-export function PageHeader({ title, description, children }) {
+export function PageHeader({ title, description, eyebrow, children }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-5">
       <div className="min-w-0">
-        <h1 className="break-words text-2xl font-bold sm:text-3xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        {eyebrow && (
+          <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold tracking-wide text-blue-700 uppercase">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-vlu-red" />
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{description}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
@@ -51,16 +58,19 @@ export function QueryBox({ query, empty, isEmpty, children }) {
     <div role="status" className="space-y-3">
       <span className="sr-only">Đang tải…</span>
       {[0, 1, 2].map((i) => (
-        <div key={i} aria-hidden="true" className="space-y-2.5 rounded-2xl border bg-card p-5">
-          <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-          <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+        <div key={i} aria-hidden="true" className="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-4">
+            <div className="h-4 w-2/3 animate-pulse rounded-md bg-muted" />
+            <div className="h-6 w-20 animate-pulse rounded-full bg-muted" />
+          </div>
+          <div className="h-3 w-1/3 animate-pulse rounded-md bg-muted/80" />
         </div>
       ))}
     </div>
   );
   if (query.isError) {
     return (
-      <Alert variant="destructive" className="border-red-200 bg-red-50">
+      <Alert variant="destructive" className="rounded-2xl border-red-200 bg-red-50/90 p-5 shadow-xs">
         <AlertCircle aria-hidden="true" />
         <AlertDescription className="break-words text-red-800">
           {query.error.message}
@@ -70,9 +80,9 @@ export function QueryBox({ query, empty, isEmpty, children }) {
     );
   }
   if (empty && isEmpty?.(query.data)) return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-4 py-12 text-center text-muted-foreground">
-      <span className="grid size-14 place-items-center rounded-full bg-accent"><Inbox aria-hidden="true" className="size-7 text-blue-700" /></span>
-      <p>{empty}</p>
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-card/80 px-6 py-14 text-center text-muted-foreground shadow-xs">
+      <span className="grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100"><Inbox aria-hidden="true" className="size-7" /></span>
+      <p className="max-w-md text-sm font-medium text-foreground/80">{empty}</p>
     </div>
   );
   return children(query.data);
@@ -86,12 +96,14 @@ export const STATUS_TONE = {
 
 export function Badge({ children, tone = 'slate' }) {
   const t = {
-    slate: ['bg-slate-100 text-slate-700', 'bg-slate-400'], green: ['bg-emerald-50 text-emerald-800', 'bg-emerald-500'],
-    amber: ['bg-amber-50 text-amber-900', 'bg-amber-500'], red: ['bg-red-50 text-red-800', 'bg-red-500'],
-    blue: ['bg-blue-50 text-blue-800', 'bg-blue-500'],
+    slate: ['bg-slate-100 text-slate-700 ring-slate-200/80', 'bg-slate-400'],
+    green: ['bg-emerald-50 text-emerald-800 ring-emerald-200/70', 'bg-emerald-500'],
+    amber: ['bg-amber-50 text-amber-900 ring-amber-200/80', 'bg-amber-500'],
+    red: ['bg-red-50 text-red-800 ring-red-200/70', 'bg-red-500'],
+    blue: ['bg-blue-50 text-blue-800 ring-blue-200/70', 'bg-blue-500'],
   }[tone];
   return (
-    <UiBadge variant="outline" className={cn('gap-1.5 border-0 py-1 pl-2 pr-2.5', t[0])}>
+    <UiBadge variant="outline" className={cn('gap-1.5 border-0 py-1 pl-2 pr-2.5 font-medium ring-1 ring-inset', t[0])}>
       <span aria-hidden="true" className={cn('size-1.5 rounded-full', t[1])} />{children}
     </UiBadge>
   );

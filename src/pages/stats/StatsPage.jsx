@@ -11,22 +11,23 @@ import { pickEnum, pickYear, useUrlParams } from '../../lib/urlParams.js';
 import { DebouncedInput, FilterSelect } from '../../components/ListFilters.jsx';
 import { StatsChart } from '../../components/StatsChart.jsx';
 import { StuckTopics } from '../../components/StuckTopics.jsx';
-import { QueryBox, btnGhost, btnPrimary, card } from '../../components/ui.jsx';
+import { PageHeader, QueryBox, btnGhost, btnPrimary, card } from '../../components/ui.jsx';
 
 const toOptions = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 const STATUS_NO_DRAFT = Object.fromEntries(Object.entries(TOPIC_STATUS_LABEL).filter(([k]) => k !== 'DRAFT')); // API_GD45 §9.1
 const CHARTS = { bar: ['Biểu đồ cột', ChartColumn], pie: ['Biểu đồ tròn', ChartPie] };
 const pct = (n, total) => (total ? `${Math.round((n / total) * 1000) / 10}%` : '—');
 
-function Tile({ label, value, note, icon: Icon, tone }) {
+function Tile({ label, value, note, icon: Icon, tone, bar }) {
   return (
-    <div className={`${card} flex items-start justify-between gap-4`}>
-      <div className="min-w-0">
+    <div className={`${card} bento-tile-interactive relative overflow-hidden flex items-start justify-between gap-4`}>
+      <span aria-hidden="true" className={`absolute inset-y-4 left-0 w-1 rounded-r-full ${bar ?? 'bg-blue-600'}`} />
+      <div className="min-w-0 pl-1">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
         <p className="mt-2 text-3xl font-bold tracking-tight text-blue-900 tabular-nums">{value}</p>
         {note && <p className="mt-1 break-words text-sm text-muted-foreground">{note}</p>}
       </div>
-      <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="size-5" /></span>
+      <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-inset ring-black/5 ${tone}`}><Icon className="size-5" /></span>
     </div>
   );
 }
@@ -71,17 +72,15 @@ export function StatsPage() {
   const dim = STATS_DIMENSION_LABEL[params.groupBy];
   return (
     <section>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Thống kê</h1>
-          <p className="mt-1 text-sm text-slate-600">Số đề tài theo {dim.toLowerCase()}; biểu đồ, bảng và file CSV/Excel dùng cùng bộ lọc.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => exportFile('csv')}><Download aria-hidden="true" className="size-4" />{busy === 'csv' ? 'Đang tải…' : 'Xuất CSV'}</button>
-          <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => exportFile('xlsx')}><Download aria-hidden="true" className="size-4" />{busy === 'xlsx' ? 'Đang xuất…' : 'Xuất Excel'}</button>
-        </div>
-      </div>
-      {csvError && <p role="alert" className="mt-2 text-sm text-red-700">{csvError}</p>}
+      <PageHeader
+        eyebrow="Phân tích dữ liệu"
+        title="Thống kê"
+        description={`Số đề tài theo ${dim.toLowerCase()}; biểu đồ, bảng và file CSV/Excel dùng cùng bộ lọc.`}
+      >
+        <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => exportFile('csv')}><Download aria-hidden="true" className="size-4" />{busy === 'csv' ? 'Đang tải…' : 'Xuất CSV'}</button>
+        <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => exportFile('xlsx')}><Download aria-hidden="true" className="size-4" />{busy === 'xlsx' ? 'Đang xuất…' : 'Xuất Excel'}</button>
+      </PageHeader>
+      {csvError && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{csvError}</p>}
       <div className={`${card} mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
         <FilterSelect label="Thống kê theo" value={params.groupBy} onChange={(v) => u.set('groupBy', v)} options={toOptions(STATS_DIMENSION_LABEL)} />
         <FilterSelect label="Đợt" value={params.roundId} onChange={(v) => u.set('roundId', v)} placeholder="Mọi đợt"
@@ -106,18 +105,18 @@ export function StatsPage() {
             const top = d.rows.reduce((a, r) => (r.count > a.count ? r : a), d.rows[0]);
             return (
               <div className="space-y-4">
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <Tile label="Tổng số đề tài" value={d.total} icon={FileStack} tone="bg-blue-50 text-blue-700" />
-                  <Tile label={`Số nhóm theo ${dim.toLowerCase()}`} value={d.rows.length} icon={Layers} tone="bg-amber-50 text-amber-700" />
-                  <Tile label="Nhóm nhiều đề tài nhất" value={top.count} note={`${top.label} · ${pct(top.count, d.total)}`} icon={Trophy} tone="bg-red-50 text-vlu-red" />
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Tile label="Tổng số đề tài" value={d.total} icon={FileStack} tone="bg-blue-50 text-blue-700" bar="bg-blue-600" />
+                  <Tile label={`Số nhóm theo ${dim.toLowerCase()}`} value={d.rows.length} icon={Layers} tone="bg-amber-50 text-amber-700" bar="bg-amber-500" />
+                  <Tile label="Nhóm nhiều đề tài nhất" value={top.count} note={`${top.label} · ${pct(top.count, d.total)}`} icon={Trophy} tone="bg-red-50 text-vlu-red" bar="bg-vlu-red" />
                 </div>
                 <div className={card}>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-semibold">Phân bố theo {dim.toLowerCase()}</h2>
-                    <div className="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Kiểu biểu đồ">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-semibold">Phân bố theo {dim.toLowerCase()}</h2>
+                    <div className="inline-flex rounded-xl bg-muted/70 p-1 ring-1 ring-border/70" role="group" aria-label="Kiểu biểu đồ">
                       {Object.entries(CHARTS).map(([k, [l, Icon]]) => (
                         <button key={k} type="button" aria-pressed={chart === k} onClick={() => setChart(k)}
-                          className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors ${chart === k ? 'bg-card text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+                          className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-all ${chart === k ? 'bg-card text-blue-900 shadow-xs ring-1 ring-border/70' : 'text-muted-foreground hover:text-foreground'}`}>
                           <Icon aria-hidden="true" className="size-4" />{l}
                         </button>
                       ))}

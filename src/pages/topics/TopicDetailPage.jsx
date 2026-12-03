@@ -3,8 +3,8 @@ import { Link } from 'react-router';
 import { FINAL_RESULT_LABEL, TOPIC_STATUS_LABEL } from '@nckh/shared';
 import { useAuth } from '../../lib/auth.js';
 import { fmtDateTime } from '../../lib/format.js';
-import { Badge, Stamp, card } from '../../components/ui.jsx';
-import { Award, CalendarRange, FileClock, GitPullRequestArrow, History, Info, Layers, Pencil, ScanSearch, TriangleAlert, UserRound, Users } from 'lucide-react';
+import { Badge, Stamp, card, initials } from '../../components/ui.jsx';
+import { Award, CalendarRange, Check, FileClock, GitPullRequestArrow, History, Info, Layers, Pencil, ScanSearch, TriangleAlert, UserRound, Users } from 'lucide-react';
 import { useSimilarityLatest } from '../../lib/queries.js';
 import { ExecTabs, TopicQuery } from '../../components/ExecShell.jsx';
 import { ResultSection } from '../../components/ResultSection.jsx';
@@ -13,6 +13,47 @@ import { FormerAdvisors, LeaveGroupButton, ReadOnlyBanner } from '../../componen
 import { SimilarityBadge, SimilarityPanel, UncheckedFlag } from '../../components/SimilarityPanel.jsx';
 import { BypassNote, GrantBypass } from '../../components/SimilarityBypass.jsx';
 import { CouncilAccessBanner, DefenseSection, ProcessScoreCard } from '../../components/DefenseSection.jsx';
+
+const LIFECYCLE_STEPS = [
+  { key: 'PREP', label: 'Chuẩn bị & GVHD', statuses: ['DRAFT', 'RECRUITING', 'WAITING_ADVISOR', 'HAS_ADVISOR'] },
+  { key: 'REVIEW', label: 'Xét duyệt', statuses: ['UNDER_REVIEW', 'NEEDS_REVISION'] },
+  { key: 'EXEC', label: 'Thực hiện', statuses: ['IN_PROGRESS'] },
+  { key: 'DEFENSE', label: 'Bảo vệ', statuses: ['WAITING_DEFENSE'] },
+  { key: 'CLOSE', label: 'Nghiệm thu', statuses: ['WAITING_CLOSE', 'CLOSED'] },
+];
+
+function TopicLifecycleStepper({ status }) {
+  const rejected = status === 'REJECTED';
+  const activeIdx = rejected ? 1 : Math.max(0, LIFECYCLE_STEPS.findIndex((s) => s.statuses.includes(status)));
+  const allDone = status === 'CLOSED';
+  return (
+    <div aria-label="Tiến trình vòng đời đề tài" className="mt-4 grid grid-cols-2 gap-2 border-t border-border/70 pt-4 sm:grid-cols-5">
+      {LIFECYCLE_STEPS.map((step, idx) => {
+        const done = allDone || (!rejected && idx < activeIdx);
+        const current = !allDone && idx === activeIdx;
+        const failed = rejected && idx === activeIdx;
+        return (
+          <div key={step.key} className="flex items-center gap-2 rounded-xl border bg-muted/35 px-3 py-2 text-xs">
+            <span aria-hidden="true" className={
+              failed
+                ? 'grid size-5 shrink-0 place-items-center rounded-full bg-red-600 font-bold text-white'
+                : done
+                  ? 'grid size-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white'
+                  : current
+                    ? 'grid size-5 shrink-0 place-items-center rounded-full bg-navy font-bold text-white ring-2 ring-vlu-gold/70'
+                    : 'grid size-5 shrink-0 place-items-center rounded-full bg-muted font-semibold text-muted-foreground'
+            }>
+              {done ? <Check className="size-3" /> : idx + 1}
+            </span>
+            <span className={current ? 'font-semibold text-foreground' : done ? 'font-medium text-emerald-800' : failed ? 'font-semibold text-red-700' : 'text-muted-foreground'}>
+              {step.label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const NOTICE_STATUSES = ['DRAFT', 'WAITING_ADVISOR', 'HAS_ADVISOR'];
 const h2 = 'flex items-center gap-2 text-sm font-semibold text-blue-900';
@@ -43,11 +84,12 @@ function TopicDetail({ topic: t }) {
   const sim = useSimilarityLatest(t.id, showSim);
   return (
     <div className="space-y-4">
-      <header className={card}>
+      <header className={`${card} relative overflow-hidden`}>
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy via-vlu-red to-vlu-gold" />
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <p data-testid="topic-code" className="text-sm font-medium text-slate-600">{t.code}</p>
-            <h1 className="mt-1 break-words text-2xl font-bold">{t.title || '(Chưa đặt tên)'}</h1>
+            <p data-testid="topic-code" className="inline-flex rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">{t.code}</p>
+            <h1 className="mt-2 break-words text-2xl font-bold tracking-tight">{t.title || '(Chưa đặt tên)'}</h1>
           </div>
           <Stamp>{TOPIC_STATUS_LABEL[t.status] ?? t.status}</Stamp>
         </div>
@@ -56,7 +98,8 @@ function TopicDetail({ topic: t }) {
           {t.field && <span className="inline-flex items-center gap-1.5"><Layers aria-hidden="true" className="size-4" />{t.field.name}</span>}
           {t.currentResult && <span className="inline-flex items-center gap-1.5 font-medium text-green-800"><Award aria-hidden="true" className="size-4" />Kết quả: {FINAL_RESULT_LABEL[t.currentResult.result]}</span>}
         </p>
-        <div className="mt-4 border-t border-slate-200 pt-3"><ExecTabs topic={t} /></div>
+        <TopicLifecycleStepper status={t.status} />
+        <div className="mt-4 border-t border-border/70 pt-3"><ExecTabs topic={t} /></div>
       </header>
 
       <ReadOnlyBanner topic={t} />
@@ -131,7 +174,7 @@ function TopicDetail({ topic: t }) {
             <ul className="mt-2 divide-y divide-slate-100">
               {t.members.map((m) => (
                 <li key={m.userId} className="flex items-center gap-3 py-2">
-                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{m.fullName.trim().split(/\s+/).pop()?.[0]}</span>
+                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-semibold text-blue-800 ring-1 ring-blue-100">{initials(m.fullName)}</span>
                   <span className="min-w-0 break-words text-sm">{m.fullName} ({m.code}){m.role === 'LEADER' && ' – trưởng nhóm'}</span>
                 </li>
               ))}

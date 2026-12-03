@@ -43,19 +43,29 @@ function MilestoneCard({ topic: t, m }) {
   const [mode, setMode] = useState(null); // 'edit' | 'due' | 'history' | 'reopens' | 'reopen'
   const toggle = (x) => setMode((v) => (v === x ? null : x));
   const d = m.latestDocument;
+  const accent = m.isOverdue
+    ? 'border-l-4 border-l-red-600'
+    : m.evaluation === 'PASSED'
+      ? 'border-l-4 border-l-emerald-500'
+      : m.evaluation === 'NEEDS_WORK'
+        ? 'border-l-4 border-l-amber-500'
+        : 'border-l-4 border-l-slate-300';
   return (
-    <li id={`moc-${m.id}`} className="scroll-mt-4 space-y-2 rounded-xl border bg-card p-4 shadow-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="break-words text-base font-semibold">{m.order}. {m.name}</h2>
-        <Badge tone={EVAL_TONE[m.evaluation]}>{MILESTONE_EVAL_LABEL[m.evaluation] ?? m.evaluation}</Badge>
-        <Badge>{m.required ? 'Bắt buộc' : 'Không bắt buộc'}</Badge>
-        {m.isOverdue && <Badge tone="red">Quá hạn</Badge>}
+    <li id={`moc-${m.id}`} className={`bento-tile scroll-mt-4 space-y-3 p-5 ${accent}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="break-words text-base font-bold text-foreground">{m.order}. {m.name}</h2>
+          <Badge tone={EVAL_TONE[m.evaluation]}>{MILESTONE_EVAL_LABEL[m.evaluation] ?? m.evaluation}</Badge>
+          <Badge>{m.required ? 'Bắt buộc' : 'Không bắt buộc'}</Badge>
+          {m.isOverdue && <Badge tone="red">Quá hạn</Badge>}
+        </div>
+        <span className="rounded-lg bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground tabular-nums">Hạn: {fmtDateTime(m.dueAt)}</span>
       </div>
-      <p className="whitespace-pre-wrap break-words text-sm"><span className="text-muted-foreground">Đầu ra yêu cầu:</span> <span className="font-medium">{m.output}</span></p>
-      <p className="text-sm font-medium tabular-nums">Hạn: {fmtDateTime(m.dueAt)}{m.dueChangeCount > 0 && ` · đã đổi hạn ${m.dueChangeCount} lần`}</p>
+      <p className="whitespace-pre-wrap break-words rounded-xl bg-muted/35 px-3.5 py-2.5 text-sm"><span className="text-muted-foreground">Đầu ra yêu cầu:</span> <span className="font-medium text-foreground">{m.output}</span></p>
+      {m.dueChangeCount > 0 && <p className="text-xs font-medium text-amber-800 tabular-nums">Đã gia hạn / đổi hạn {m.dueChangeCount} lần</p>}
       <p className="text-sm text-muted-foreground">
         Bản nộp mới nhất: {d ? <>phiên bản {d.version} lúc {fmtDateTime(d.uploadedAt)} {d.isLate && <Badge tone="red">Nộp muộn</Badge>}</> : 'chưa nộp'}
-        {' · '}<Link to={`/de-tai/${t.id}/tai-lieu`} className="text-blue-700 underline-offset-4 hover:underline">Tài liệu</Link>
+        {' · '}<Link to={`/de-tai/${t.id}/tai-lieu`} className="font-medium text-blue-700 underline-offset-4 hover:underline">Tài liệu</Link>
       </p>
       {m.reopenCount > 0 && (
         <p className="break-words text-sm" data-testid="reopen-note">

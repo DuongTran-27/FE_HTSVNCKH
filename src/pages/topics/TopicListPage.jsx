@@ -9,7 +9,8 @@ import { useCatalog } from '../../lib/queries.js';
 import { pickEnum, pickPage, pickYear, useUrlParams } from '../../lib/urlParams.js';
 import { DebouncedInput, FilterSelect } from '../../components/ListFilters.jsx';
 import { SimilarityLevelCell } from '../../components/SimilarityPanel.jsx';
-import { Badge, Pager, QueryBox, STATUS_TONE, btnGhost, btnPrimary } from '../../components/ui.jsx';
+import { ArrowUpRight, CalendarRange, Layers, LayoutGrid, List, Mail, Plus, SlidersHorizontal, UserRound, Users } from 'lucide-react';
+import { Badge, PageHeader, Pager, QueryBox, STATUS_TONE, btnGhost, btnPrimary } from '../../components/ui.jsx';
 
 const TITLE = { STUDENT: 'Đề tài của tôi', LECTURER: 'Đề tài hướng dẫn', STAFF: 'Đề tài của khoa' };
 const SORTS = { updatedAt_desc: 'Mới cập nhật', updatedAt_asc: 'Cập nhật cũ nhất', code_asc: 'Mã đề tài', title_asc: 'Tên đề tài' };
@@ -44,8 +45,9 @@ export function TopicListPage() {
   });
   const pending = invitations.data?.total ?? 0;
   const yearBad = u.get('academicYear') && !params.academicYear;
+  const [view, setView] = useState('grid');
   const filters = (
-    <div className="mt-4 grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+    <div className="mt-3 grid gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
       <DebouncedInput label="Tìm kiếm" value={params.q} onCommit={(v) => u.set('q', v)} placeholder="Mã, tên, từ khóa" />
       <FilterSelect label="Đợt" value={params.roundId} onChange={(v) => u.set('roundId', v)} placeholder="Mọi đợt"
         options={(rounds.data ?? []).map((r) => ({ value: r.id, label: `${r.name} (${r.academicYear})` }))} />
@@ -68,44 +70,84 @@ export function TopicListPage() {
   );
   return (
     <section>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{TITLE[user?.role] ?? 'Đề tài'}</h1>
-        {isStudent && <Link to="/de-tai/moi" className={btnPrimary}>Tạo đề tài</Link>}
-        {user?.role === 'LECTURER' && <Link to="/de-tai/moi" className={btnPrimary}>Công bố đề tài tuyển sinh viên</Link>}
-      </div>
+      <PageHeader
+        eyebrow="Quản lý đề tài"
+        title={TITLE[user?.role] ?? 'Đề tài'}
+        description={isStaff ? 'Theo dõi toàn bộ hồ sơ đề tài thuộc phạm vi khoa quản lý.' : 'Theo dõi tiến độ, hồ sơ và trạng thái xét duyệt từng đề tài.'}
+      >
+        <div className="inline-flex rounded-xl border bg-card p-1 shadow-xs" role="group" aria-label="Chế độ hiển thị">
+          <button
+            type="button"
+            onClick={() => setView('grid')}
+            aria-pressed={view === 'grid'}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors ${view === 'grid' ? 'bg-blue-50 text-blue-900' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            <LayoutGrid aria-hidden="true" className="size-3.5" />Lưới
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('list')}
+            aria-pressed={view === 'list'}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors ${view === 'list' ? 'bg-blue-50 text-blue-900' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            <List aria-hidden="true" className="size-3.5" />Danh sách
+          </button>
+        </div>
+        {isStudent && <Link to="/de-tai/moi" className={btnPrimary}><Plus aria-hidden="true" className="size-4" />Tạo đề tài</Link>}
+        {user?.role === 'LECTURER' && <Link to="/de-tai/moi" className={btnPrimary}><Plus aria-hidden="true" className="size-4" />Công bố đề tài tuyển sinh viên</Link>}
+      </PageHeader>
       {isStudent && pending > 0 && (
-        <p role="status" className="mt-3 rounded-lg border border-blue-100 bg-blue-50 p-4 text-blue-900">
-          Bạn có {pending} lời mời đang chờ. <Link to="/loi-moi" className="font-medium underline">Xem lời mời</Link>
+        <p role="status" className="mb-4 flex items-center gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-900 shadow-xs">
+          <Mail aria-hidden="true" className="size-4 shrink-0 text-blue-700" />
+          <span>Bạn có {pending} lời mời đang chờ. <Link to="/loi-moi" className="font-semibold underline underline-offset-4">Xem lời mời</Link></span>
         </p>
       )}
       {isStaff && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={btnGhost} onClick={() => u.set('status', 'WAITING_ADVISOR')}>Đề tài chờ giảng viên hướng dẫn</button>
-          <button type="button" className={btnGhost} onClick={() => u.set('status', 'HAS_ADVISOR')}>Đề tài đã có giảng viên hướng dẫn, chưa gửi</button>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <button type="button" className={`${btnGhost} rounded-full text-xs`} onClick={() => u.set('status', 'WAITING_ADVISOR')}>Đề tài chờ giảng viên hướng dẫn</button>
+          <button type="button" className={`${btnGhost} rounded-full text-xs`} onClick={() => u.set('status', 'HAS_ADVISOR')}>Đề tài đã có giảng viên hướng dẫn, chưa gửi</button>
         </div>
       )}
-      {isStaff ? filters : <details className="mt-3" open={u.any}><summary className="min-h-11 cursor-pointer font-medium">Lọc</summary>{filters}</details>}
-      {u.any && <button type="button" className={`${btnGhost} mt-2`} onClick={u.clear}>Xóa bộ lọc</button>}
-      <div className="mt-3">
+      {isStaff ? filters : (
+        <details className="mt-2" open={u.any}>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3.5 text-sm font-semibold shadow-xs transition-colors hover:bg-muted/60">
+            <SlidersHorizontal aria-hidden="true" className="size-4 text-blue-700" />Lọc
+          </summary>
+          {filters}
+        </details>
+      )}
+      {u.any && <button type="button" className={`${btnGhost} mt-3`} onClick={u.clear}>Xóa bộ lọc</button>}
+      <div className="mt-4">
         <QueryBox query={query} empty={u.any ? 'Không có đề tài nào khớp bộ lọc.' : (<>Chưa có đề tài nào.{isStudent && <Link to="/tuyen-sinh" className={`${btnGhost} mt-3 block`}>Xem đề tài giảng viên đang tuyển</Link>}</>)} isEmpty={(d) => d.items.length === 0}>
           {(d) => (
             <>
-              <ul className="space-y-3">
+              <ul className={view === 'grid' ? 'grid gap-4 md:grid-cols-2' : 'space-y-3'}>
                 {d.items.map((t) => (
-                  <li key={t.id} className="rounded-xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
-                    <Link to={`/de-tai/${t.id}`} state={{ from: here.pathname + here.search }} className="break-words text-base font-semibold text-blue-900 underline-offset-4 hover:text-blue-700 hover:underline"><span className="mr-1.5 font-medium text-muted-foreground tabular-nums">{t.code}</span><span className="sr-only">– </span>{t.title}</Link>
-                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-                      <Badge tone={STATUS_TONE[t.status]}>{TOPIC_STATUS_LABEL[t.status]}</Badge>
-                      {t.round?.registrationOpen === false && STUCK.includes(t.status) && <Badge tone="amber">Đã đóng đăng ký</Badge>}
-                      {t.result && <Badge tone="green">{FINAL_RESULT_LABEL[t.result] ?? t.result}</Badge>}
-                    </p>
-                    <p className="mt-1 break-words text-sm text-slate-700">
-                      {t.round?.name} · {t.field?.name} · Giảng viên hướng dẫn: {t.advisor?.fullName ?? 'Chưa có'} · Trưởng nhóm: {t.leader?.fullName} · {t.memberCount} thành viên
-                    </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <li key={t.id} className="bento-tile bento-tile-interactive group flex flex-col justify-between p-5">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground tabular-nums">{t.code}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge tone={STATUS_TONE[t.status]}>{TOPIC_STATUS_LABEL[t.status]}</Badge>
+                          {t.round?.registrationOpen === false && STUCK.includes(t.status) && <Badge tone="amber">Đã đóng đăng ký</Badge>}
+                          {t.result && <Badge tone="green">{FINAL_RESULT_LABEL[t.result] ?? t.result}</Badge>}
+                        </div>
+                      </div>
+                      <Link to={`/de-tai/${t.id}`} state={{ from: here.pathname + here.search }} className="mt-3 flex items-start justify-between gap-2 break-words text-base font-bold text-blue-900 underline-offset-4 group-hover:text-blue-700 group-hover:underline">
+                        <span><span className="sr-only">{t.code} – </span>{t.title}</span>
+                        <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-700" />
+                      </Link>
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                        {t.round?.name && <span className="inline-flex items-center gap-1"><CalendarRange aria-hidden="true" className="size-3.5" />{t.round.name}</span>}
+                        {t.field?.name && <span className="inline-flex items-center gap-1"><Layers aria-hidden="true" className="size-3.5" />{t.field.name}</span>}
+                        <span className="inline-flex items-center gap-1"><UserRound aria-hidden="true" className="size-3.5" />GVHD: {t.advisor?.fullName ?? 'Chưa có'}</span>
+                        <span className="inline-flex items-center gap-1"><Users aria-hidden="true" className="size-3.5" />{t.leader?.fullName} ({t.memberCount} thành viên)</span>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs text-muted-foreground">
                       <span>Trùng lặp: <SimilarityLevelCell level={t.latestSimilarityLevel} status={t.latestSimilarityStatus} unchecked={t.latestSubmission?.unchecked} /></span>
-                      <span>Cập nhật {fmtDateTime(t.updatedAt)}</span>
-                    </p>
+                      <span className="tabular-nums">Cập nhật {fmtDateTime(t.updatedAt)}</span>
+                    </div>
                   </li>
                 ))}
               </ul>

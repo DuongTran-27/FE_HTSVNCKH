@@ -10,12 +10,12 @@ import { useCooldown } from '../lib/useCooldown.js';
 import { afterLoginPath, safeNext } from '../lib/nav.js';
 import { FormField } from '../components/FormField.jsx';
 import { btn, btnPrimary } from '../components/ui.jsx';
-import { Eye, EyeOff, FlaskConical } from 'lucide-react';
+import { Eye, EyeOff, FlaskConical, ShieldCheck, Sparkles } from 'lucide-react';
 
 // Chỉ dev: tài khoản dữ liệu mẫu (prisma/seed.js). Bản build production thay DEV = false nên mảng và mật khẩu bị loại khỏi bundle.
 const DEMO_ACCOUNTS = import.meta.env.DEV ? [
   ['Quản trị viên', 'QT001'], ['Cán bộ khoa', 'CB001'], ['Giảng viên', 'GV001'], ['Sinh viên', '2374801030010'],
-].map(([label, code]) => ({ label, code, password: 'Nckh@2026-dev' })) : [];
+].map(([label, code]) => ({ label, code, password: 'nckh123@' })) : [];
 
 // Mã `sso_error` do callback Google gắn lên URL (UI §12.3); mã lạ → thông điệp chung
 // Chỉ tra khóa riêng của bảng nhãn: mã tùy ý trên URL (vd. `constructor`) không được lấy giá trị thừa kế từ Object
@@ -69,22 +69,48 @@ export function LoginPage() {
   };
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-[7fr_5fr]">
-      {/* Panel nhận diện (≥ lg): thương hiệu, câu giới thiệu, tờ hồ sơ có con dấu */}
-      <div className="hidden overflow-hidden bg-navy px-14 py-12 text-white xl:px-20 lg:flex lg:flex-col lg:justify-between lg:gap-10">
-        <p className="flex items-center gap-3 text-lg font-bold"><span className="grid size-9 place-items-center rounded-lg bg-vlu-red"><FlaskConical aria-hidden="true" className="size-5" /></span>Nghiên cứu khoa học sinh viên</p>
-        <div>
-          {/* Cỡ chữ theo bề ngang: text-5xl cố định làm dòng 1 rớt chữ "thu," ở màn 1280 */}
-          <p className="text-[clamp(2.25rem,3.4vw,3rem)] leading-[1.08] font-semibold tracking-tight"><span className="block">Từ ý tưởng đến nghiệm thu,</span><span className="block">trên một hồ sơ.</span></p>
-          <p className="mt-5 max-w-md text-lg leading-relaxed text-[#e2e5f4]">Sinh viên, giảng viên và cán bộ khoa cùng theo dõi một đề tài qua từng bước.</p>
+    <main className="grid min-h-screen bg-(--page) lg:grid-cols-[7fr_5fr]">
+      {/* Panel nhận diện (≥ lg): lưới Swiss + ánh sáng thương hiệu VLU */}
+      <div className="bg-hero-mesh relative hidden overflow-hidden px-12 py-12 text-white xl:px-20 lg:flex lg:flex-col lg:justify-between lg:gap-10">
+        <div aria-hidden="true" className="bg-swiss-grid pointer-events-none absolute inset-0 opacity-80" />
+        <div className="relative z-10 flex items-center justify-between gap-4">
+          <p className="flex items-center gap-3 text-lg font-bold tracking-tight">
+            <span className="grid size-10 place-items-center rounded-xl bg-vlu-red shadow-md ring-1 ring-white/20">
+              <FlaskConical aria-hidden="true" className="size-5" />
+            </span>
+            Nghiên cứu khoa học sinh viên
+          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white/90 backdrop-blur-md">
+            <Sparkles aria-hidden="true" className="size-3.5 text-vlu-gold" />
+            VLU Research Portal
+          </span>
         </div>
-        <p className="text-sm text-[#e2e5f4]/80">Khoa Công nghệ Thông tin, Trường Đại học Văn Lang</p>
+
+        <div className="relative z-10 max-w-xl">
+          {/* Cỡ chữ theo bề ngang: text-5xl cố định làm dòng 1 rớt chữ "thu," ở màn 1280 */}
+          <p className="text-[clamp(2.25rem,3.3vw,3rem)] leading-[1.08] font-bold tracking-tight">
+            <span className="block">Từ ý tưởng đến nghiệm thu,</span>
+            <span className="mt-1 block text-vlu-gold">trên một hồ sơ.</span>
+          </p>
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-white/80 xl:text-lg">
+            Sinh viên, giảng viên và cán bộ khoa cùng theo dõi một đề tài qua từng bước.
+          </p>
+        </div>
+
+        <div className="relative z-10 flex items-center justify-between gap-4 border-t border-white/10 pt-5 text-sm text-white/75">
+          <span>Khoa Công nghệ Thông tin, Trường Đại học Văn Lang</span>
+          <span className="inline-flex items-center gap-1.5 text-xs text-white/65">
+            <ShieldCheck aria-hidden="true" className="size-4 text-emerald-300" />
+            Phân quyền theo vai trò
+          </span>
+        </div>
       </div>
-      <div className="flex items-center justify-center p-4 sm:p-10">
-      <div className="w-full max-w-sm">
-      <p className="mb-8 flex items-center gap-2.5 font-semibold text-blue-800 lg:hidden"><span className="grid size-8 place-items-center rounded-lg bg-vlu-red text-white"><FlaskConical aria-hidden="true" className="size-4" /></span>Nghiên cứu khoa học sinh viên</p>
-      <h1 className="text-3xl font-semibold tracking-tight">Đăng nhập</h1>
-      <p className="mt-2 text-slate-600">Dùng mã sinh viên, mã giảng viên hoặc email do khoa cấp.</p>
+
+      <div className="bg-page-atmosphere flex items-center justify-center p-4 sm:p-10">
+      <div className="w-full max-w-md rounded-2xl border bg-card/95 p-6 shadow-md sm:p-8">
+      <p className="mb-6 flex items-center gap-2.5 font-semibold text-blue-800 lg:hidden"><span className="grid size-8 place-items-center rounded-lg bg-vlu-red text-white"><FlaskConical aria-hidden="true" className="size-4" /></span>Nghiên cứu khoa học sinh viên</p>
+      <h1 className="text-3xl font-bold tracking-tight">Đăng nhập</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Dùng mã sinh viên, mã giảng viên hoặc email do khoa cấp.</p>
       {providers.data?.google === true && (
         <>
           {/* Liên kết GET cấp trên cùng, không form/window.location: CSP form-action 'self' chặn chuỗi chuyển hướng sang Google (API_GD7 §8.2) */}
@@ -105,23 +131,23 @@ export function LoginPage() {
           {show ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
           {show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
         </button>
-        {formError && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 break-words">{formError}</p>}
+        {formError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 break-words">{formError}</p>}
         {cd.active && <p className="text-sm text-slate-700">{cd.message}</p>}
-        <button type="submit" disabled={isSubmitting || cd.active} className={`${btnPrimary} w-full`}>
+        <button type="submit" disabled={isSubmitting || cd.active} className={`${btnPrimary} w-full shadow-xs`}>
           {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </button>
       </form>
       {import.meta.env.DEV && (
-        <section aria-label="Đăng nhập nhanh" className="mt-8 border-t border-slate-300 pt-5">
-          <h2 className="text-sm font-semibold">Đăng nhập nhanh (dữ liệu mẫu)</h2>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+        <section aria-label="Đăng nhập nhanh" className="mt-7 border-t pt-5">
+          <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Đăng nhập nhanh (dữ liệu mẫu)</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
             {DEMO_ACCOUNTS.map((a) => (
               <button
                 key={a.code} type="button" disabled={isSubmitting || cd.active}
                 onClick={() => { setValue('identifier', a.code); setValue('password', a.password); handleSubmit(onSubmit)(); }}
-                className="min-h-11 rounded-md border border-slate-300 bg-card px-3 py-2 text-left text-sm hover:border-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                className="min-h-11 rounded-xl border bg-muted/40 px-3 py-2 text-left text-sm transition-colors hover:border-blue-700 hover:bg-blue-50 disabled:opacity-50"
               >
-                <span className="block font-semibold">{a.label}</span><span className="text-slate-600">{a.code}</span>
+                <span className="block font-semibold text-foreground">{a.label}</span><span className="text-xs text-muted-foreground">{a.code}</span>
               </button>
             ))}
           </div>
