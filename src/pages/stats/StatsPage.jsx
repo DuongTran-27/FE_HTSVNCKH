@@ -11,7 +11,7 @@ import { pickEnum, pickYear, useUrlParams } from '../../lib/urlParams.js';
 import { DebouncedInput, FilterSelect } from '../../components/ListFilters.jsx';
 import { StatsChart } from '../../components/StatsChart.jsx';
 import { StuckTopics } from '../../components/StuckTopics.jsx';
-import { PageHeader, QueryBox, btnGhost, btnPrimary, card } from '../../components/ui.jsx';
+import { PageHeader, QueryBox, btnGhost, btnPrimary, card, tableFrame } from '../../components/ui.jsx';
 
 const toOptions = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 const STATUS_NO_DRAFT = Object.fromEntries(Object.entries(TOPIC_STATUS_LABEL).filter(([k]) => k !== 'DRAFT')); // API_GD45 §9.1
@@ -124,20 +124,32 @@ export function StatsPage() {
                   </div>
                   <StatsChart rows={d.rows} type={chart} label={dim} />
                 </div>
-                <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
-                  <table className="text-left">
-                    <caption className="px-4 pt-4 pb-3 text-left font-semibold sm:px-5">Số đề tài theo {dim.toLowerCase()} (tổng {d.total})</caption>
-                    <thead><tr><th scope="col" className="px-4 py-2 sm:px-5">{dim}</th><th scope="col" className="px-4 py-2 text-right">Số đề tài</th><th scope="col" className="px-4 py-2 text-right sm:px-5">Tỉ lệ</th></tr></thead>
+                <div className={tableFrame}>
+                  <table className="w-full text-left [&_thead_th]:static [&_thead_th]:first:rounded-none [&_thead_th]:last:rounded-none">
+                    <caption className="border-b bg-card px-4 py-3.5 text-left text-base font-semibold sm:px-5">Số đề tài theo {dim.toLowerCase()} (tổng {d.total})</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className="w-1/2 px-4 py-3 sm:px-5">{dim}</th>
+                        <th scope="col" className="px-4 py-3 text-right">Số đề tài</th>
+                        <th scope="col" className="px-4 py-3 text-right sm:px-5">Tỉ lệ</th>
+                      </tr>
+                    </thead>
                     <tbody>
                       {d.rows.map((r) => (
                         <tr key={String(r.key)}>
-                          <td className="break-words px-4 py-2.5 sm:px-5">{r.label}</td>
-                          <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
-                          <td className="px-4 py-2.5 text-right text-slate-600 tabular-nums sm:px-5">{pct(r.count, d.total)}</td>
+                          <td className="break-words px-4 py-3 font-medium sm:px-5">{r.label}</td>
+                          <td className="px-4 py-3 text-right font-semibold tabular-nums">{r.count}</td>
+                          <td className="px-4 py-3 text-right text-muted-foreground tabular-nums sm:px-5">{pct(r.count, d.total)}</td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr className="bg-slate-50"><th scope="row" className="px-4 py-2.5 text-left sm:px-5">Tổng</th><td className="px-4 py-2.5 text-right font-semibold tabular-nums">{d.total}</td><td className="px-4 py-2.5 text-right sm:px-5">100%</td></tr></tfoot>
+                    <tfoot>
+                      <tr className="border-t bg-muted/50">
+                        <th scope="row" className="px-4 py-3 text-left font-bold sm:px-5">Tổng</th>
+                        <td className="px-4 py-3 text-right font-bold tabular-nums">{d.total}</td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums sm:px-5">100%</td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>
