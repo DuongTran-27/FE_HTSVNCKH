@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FINAL_RESULT_LABEL, REPOSITORY_RESULTS } from '@nckh/shared';
+import { ArrowLeft } from 'lucide-react';
+import { FINAL_RESULT_LABEL, REPOSITORY_RESULTS, TOPIC_ORIGIN_LABEL } from '@nckh/shared';
 import { api } from '../../lib/api.js';
-import { qs, searchTerm } from '../../lib/format.js';
+import { fmtDateTime, qs, searchTerm } from '../../lib/format.js';
 import { useCatalog } from '../../lib/queries.js';
 import { pickEnum, pickPage, pickYear, useUrlParams } from '../../lib/urlParams.js';
 import { DebouncedInput, FilterSelect } from '../../components/ListFilters.jsx';
@@ -70,11 +71,43 @@ export function RepositoryDetailPage() {
       ) : (
         <QueryBox query={query}>
           {(t) => (
-            <div className="space-y-3">
-              <Link to="/kho" className="text-blue-700 underline-offset-4 hover:underline">Về kho đề tài</Link>
-              <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{t.code} – {t.title}</h1>
-              <p className="flex flex-wrap items-center gap-2 text-sm text-slate-700">{t.field?.name} · {t.academicYear} <Badge tone="green">{FINAL_RESULT_LABEL[t.result] ?? t.result}</Badge></p>
-              <div><h2 className="font-bold">Tóm tắt</h2><p className="whitespace-pre-wrap break-words">{t.summary}</p></div>
+            <div className="space-y-4">
+              <Link to="/kho" className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 underline-offset-4 hover:underline">
+                <ArrowLeft className="size-4" aria-hidden="true" /> Về kho đề tài
+              </Link>
+              <div className="space-y-4 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="green">{FINAL_RESULT_LABEL[t.result] ?? t.result}</Badge>
+                  {t.origin && <Badge tone="blue">{TOPIC_ORIGIN_LABEL[t.origin] ?? t.origin}</Badge>}
+                </div>
+                <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{t.code} – {t.title}</h1>
+                <dl className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                  <div><dt className="text-slate-500">Khoa</dt><dd className="font-medium text-slate-900">{t.faculty?.name ?? '—'}</dd></div>
+                  <div><dt className="text-slate-500">Lĩnh vực</dt><dd className="font-medium text-slate-900">{t.field?.name ?? '—'}</dd></div>
+                  <div><dt className="text-slate-500">Năm học</dt><dd className="font-medium text-slate-900">{t.academicYear ?? '—'}</dd></div>
+                  <div><dt className="text-slate-500">Đợt thực hiện</dt><dd className="font-medium text-slate-900">{t.roundName ?? '—'}</dd></div>
+                  <div><dt className="text-slate-500">Nguồn đề tài</dt><dd className="font-medium text-slate-900">{TOPIC_ORIGIN_LABEL[t.origin] ?? '—'}</dd></div>
+                  <div><dt className="text-slate-500">Ngày nghiệm thu</dt><dd className="font-medium text-slate-900">{t.closedAt ? fmtDateTime(t.closedAt) : '—'}</dd></div>
+                </dl>
+                {!!t.keywords?.length && (
+                  <div className="space-y-1.5">
+                    <h2 className="text-sm font-semibold text-slate-700">Từ khóa</h2>
+                    <div className="flex flex-wrap gap-1.5">
+                      {t.keywords.map((kw) => <Badge key={kw}>{kw}</Badge>)}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="space-y-4 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+                <div className="space-y-1.5">
+                  <h2 className="text-lg font-bold">Tóm tắt đề tài</h2>
+                  <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{t.summary || 'Chưa có tóm tắt.'}</p>
+                </div>
+                <div className="space-y-1.5 border-t pt-4">
+                  <h2 className="text-lg font-bold">Mục tiêu nghiên cứu</h2>
+                  <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{t.objectives || 'Chưa có mô tả mục tiêu.'}</p>
+                </div>
+              </div>
             </div>
           )}
         </QueryBox>
