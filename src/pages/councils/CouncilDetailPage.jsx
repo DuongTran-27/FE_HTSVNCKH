@@ -13,11 +13,10 @@ import { toast } from '../../lib/toast.js';
 import { DebouncedInput } from '../../components/ListFilters.jsx';
 import { FormField } from '../../components/FormField.jsx';
 import { ReasonDialog } from '../../components/ReasonDialog.jsx';
-import { Badge, FormError, QueryBox, STATUS_TONE, btnGhost, btnPrimary, card, keepOpenOnOutside, useReturnFocus } from '../../components/ui.jsx';
+import { Badge, FormError, QueryBox, STATUS_TONE, btnGhost, btnPrimary, card, keepOpenOnOutside, tableFrame, useReturnFocus } from '../../components/ui.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CouncilMembersFields, conflictLines } from './CouncilMembersFields.jsx';
 
-const COLS = 'lg:grid-cols-[7rem_minmax(0,1fr)_minmax(0,9rem)_8rem_6rem_7rem_auto]';
 // Form sửa trên R32: tên + thành viên (đợt không đổi được)
 const editSchema = councilCreateSchema.omit({ roundId: true });
 
@@ -60,28 +59,32 @@ function CouncilDetail({ council: c }) {
       </div>
       {!staff && <p role="note" className="rounded-lg border border-blue-100 bg-blue-50 p-3 text-blue-900">Bạn là thành viên hội đồng – chỉ đọc.</p>}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className={`${card} space-y-3 lg:self-start`}>
-          <p className="text-sm">Đợt: <span className="font-medium">{c.round.name} ({c.round.academicYear})</span></p>
-          {c.locked && <p className="flex flex-wrap items-center gap-2 text-sm"><Badge tone="green">Đã có điểm</Badge>Hội đồng đã có điểm, không đổi được thành viên</p>}
+      <div className="space-y-5">
+        <div className={`${card}`}>
           {editing
             ? <EditCouncil council={c} onDone={() => setEditing(false)} refresh={refresh} />
             : (
-              <>
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-blue-900"><Users aria-hidden="true" className="size-4" />Thành viên ({c.members.length})</h2>
-                <ul className="divide-y">
-                  {c.members.map((m) => (
-                    <li key={m.lecturerId} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                      <span className="font-medium">{m.fullName}</span><span className="text-muted-foreground">{COUNCIL_ROLE_LABEL[m.role]}</span>
-                    </li>
-                  ))}
-                </ul>
-                {staff && !c.locked && <button type="button" className={btnGhost} onClick={() => setEditing(true)}>Sửa tên và thành viên</button>}
-              </>
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start">
+                <div className="space-y-3">
+                  <p className="text-sm">Đợt: <span className="font-medium">{c.round.name} ({c.round.academicYear})</span></p>
+                  {c.locked && <p className="flex flex-wrap items-center gap-2 text-sm"><Badge tone="green">Đã có điểm</Badge>Hội đồng đã có điểm, không đổi được thành viên</p>}
+                  {staff && !c.locked && <button type="button" className={btnGhost} onClick={() => setEditing(true)}>Sửa tên và thành viên</button>}
+                </div>
+                <div className="space-y-2">
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-blue-900"><Users aria-hidden="true" className="size-4" />Thành viên ({c.members.length})</h2>
+                  <ul className="divide-y rounded-xl border bg-muted/20 px-3">
+                    {c.members.map((m) => (
+                      <li key={m.lecturerId} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                        <span className="font-medium">{m.fullName}</span><span className="text-muted-foreground">{COUNCIL_ROLE_LABEL[m.role]}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             )}
         </div>
 
-        <div className="space-y-3 lg:col-span-2">
+        <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold">Đề tài được gán ({c.assignments.length})</h2>
             {staff && <button type="button" className={btnPrimary} onClick={() => setAssigning(true)}>Gán đề tài</button>}
@@ -89,31 +92,49 @@ function CouncilDetail({ council: c }) {
           {c.assignments.length === 0
             ? <p className="rounded-xl border border-dashed bg-card px-4 py-8 text-center text-muted-foreground">Chưa có đề tài nào được gán cho hội đồng này.</p>
             : (
-              <>
-                <div aria-hidden="true" className={`hidden gap-3 px-4 text-xs font-semibold text-muted-foreground uppercase lg:grid ${COLS}`}>
-                  <span>Mã</span><span>Tên đề tài</span><span>GVHD</span><span>Trạng thái</span><span>Đã chấm</span><span>Điểm cuối</span><span>Thao tác</span>
-                </div>
-                <ul className="space-y-3">
-                  {c.assignments.map((a) => (
-                    <li key={a.id} className={`rounded-xl border bg-card p-4 shadow-sm lg:grid lg:items-center lg:gap-3 ${COLS}`}>
-                      <span className="font-medium tabular-nums text-muted-foreground">{a.topic.code}</span>
-                      <Link to={`/de-tai/${a.topic.id}`} className="block break-words font-semibold text-blue-900 underline-offset-4 hover:underline">{a.topic.title}</Link>
-                      <span className="block text-sm"><span className="lg:sr-only">GVHD: </span>{a.advisor?.fullName ?? '—'}</span>
-                      <span className="mt-1 block lg:mt-0"><Badge tone={STATUS_TONE[a.topic.status]}>{TOPIC_STATUS_LABEL[a.topic.status] ?? a.topic.status}</Badge></span>
-                      <span className="mt-1 block text-sm tabular-nums lg:mt-0">Đã chấm {a.scoredCount}/{a.memberCount}</span>
-                      <span className="mt-1 flex flex-wrap items-center gap-2 text-sm lg:mt-0">
-                        <span className="tabular-nums">{a.finalScore ? fmtScore(a.finalScore) : '—'}</span>
-                        {a.decision && <Badge tone={a.decision === 'PASSED' ? 'green' : 'red'}>{DEFENSE_DECISION_LABEL[a.decision]}</Badge>}
-                      </span>
-                      <span className="mt-2 block lg:mt-0">
-                        {staff && !a.decidedAt && a.scoredCount === 0 && (
-                          <button type="button" className={btnGhost} onClick={() => setCancelling(a)}>Hủy gán<span className="sr-only"> đề tài {a.topic.code}</span></button>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <div className={tableFrame}>
+                <table className="w-full text-left text-sm [&_thead_th]:static [&_thead_th]:first:rounded-none [&_thead_th]:last:rounded-none">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="px-4 py-2.5">Mã</th>
+                      <th scope="col" className="min-w-[14rem] px-4 py-2.5">Tên đề tài</th>
+                      <th scope="col" className="px-4 py-2.5">GVHD</th>
+                      <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+                      <th scope="col" className="px-4 py-2.5">Đã chấm</th>
+                      <th scope="col" className="px-4 py-2.5">Điểm cuối</th>
+                      <th scope="col" className="px-4 py-2.5 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {c.assignments.map((a) => (
+                      <tr key={a.id}>
+                        <td className="whitespace-nowrap px-4 py-3 align-middle">
+                          <span className="inline-block rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">{a.topic.code}</span>
+                        </td>
+                        <td className="min-w-[14rem] px-4 py-3 align-middle">
+                          <Link to={`/de-tai/${a.topic.id}`} className="font-semibold text-blue-900 underline-offset-4 hover:underline">{a.topic.title}</Link>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 align-middle text-sm">{a.advisor?.fullName ?? '—'}</td>
+                        <td className="whitespace-nowrap px-4 py-3 align-middle">
+                          <Badge tone={STATUS_TONE[a.topic.status]}>{TOPIC_STATUS_LABEL[a.topic.status] ?? a.topic.status}</Badge>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 align-middle text-sm tabular-nums">Đã chấm {a.scoredCount}/{a.memberCount}</td>
+                        <td className="whitespace-nowrap px-4 py-3 align-middle text-sm">
+                          <span className="inline-flex flex-wrap items-center gap-2">
+                            <span className="tabular-nums">{a.finalScore ? fmtScore(a.finalScore) : '—'}</span>
+                            {a.decision && <Badge tone={a.decision === 'PASSED' ? 'green' : 'red'}>{DEFENSE_DECISION_LABEL[a.decision]}</Badge>}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 align-middle text-right">
+                          {staff && !a.decidedAt && a.scoredCount === 0 && (
+                            <button type="button" className={btnGhost} onClick={() => setCancelling(a)}>Hủy gán<span className="sr-only"> đề tài {a.topic.code}</span></button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
         </div>
       </div>
